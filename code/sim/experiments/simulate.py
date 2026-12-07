@@ -136,8 +136,9 @@ def recall_probe(cfg, out: str = None) -> dict:
 def fetch_data(cfg) -> list:
     """Download Dataset A (two parquet files and the dataset card) from the Hugging Face hub.
 
-    The dataset is private: the download needs a Hugging Face token with granted access, read from
-    the environment variable `HF_TOKEN` (or from `.env`).
+    The dataset is public, so no token is needed. If the environment variable `HF_TOKEN` is set (or
+    `.env` sets it), it is sent with the requests; that is needed only when `testbed.aasb.hf_repo`
+    points to a private copy of the dataset.
     """
     import urllib.error
     import urllib.request
@@ -165,8 +166,9 @@ def fetch_data(cfg) -> list:
         except urllib.error.HTTPError as err:
             if err.code in (401, 403, 404):
                 raise RuntimeError(
-                    f"Cannot download {tb['hf_repo']} (HTTP {err.code}). The dataset is private: request "
-                    "access from the authors, then set HF_TOKEN in the environment or in .env.") from err
+                    f"Cannot download {tb['hf_repo']} (HTTP {err.code}). Check testbed.aasb.hf_repo in "
+                    "the configuration. The AASB dataset is public and needs no token; if HF_TOKEN is "
+                    "set, check that it is valid (and, for a private copy, that it has access).") from err
             raise
         with open(local, "wb") as f:
             f.write(payload)

@@ -61,7 +61,7 @@ Requires Python ≥ 3.10.
 ```bash
 pip install -e ".[all]"
 python -m pytest                 # no data and no LLM needed
-python -m sim fetch-data         # download the AASB dataset into data/raw/ (access required, see below)
+python -m sim fetch-data         # download the public AASB dataset into data/raw/ (no token needed)
 python -m sim all                # run all experiments with the committed simulators (CPU only)
 ```
 
@@ -70,15 +70,10 @@ reproduced **without calling a model**.
 
 ## Data availability
 
-> **The AASB stance dataset is private and is not included in this repository.**
-
 The experiments on the AASB testbed use staff-annotated stances of organisations on AASB ED SR1.
-These are hosted as a **private** Hugging Face dataset (`testbed.aasb.hf_repo` in
-`configs/default.yaml`). To get access:
-
-1. Request access from the authors (open an issue in this repository).
-2. Once access is granted, put a Hugging Face token in `.env` (`HF_TOKEN=...`, see `.env.example`).
-3. Run `python -m sim fetch-data`.
+These are hosted as a **public** Hugging Face dataset (`testbed.aasb.hf_repo` in
+`configs/default.yaml`) and are not copied into this repository. `python -m sim fetch-data`
+downloads them into `data/raw/`; no Hugging Face account or token is needed.
 
 Without the dataset you can still:
 
@@ -88,8 +83,9 @@ Without the dataset you can still:
 
 This repository contains only material derived from the dataset: the LLM-predicted stance
 distributions in `data/simulated/`, the organisation-to-group mapping in `data/org_groups.csv`, and
-aggregate results in `results/`. It does not contain the annotated stances themselves. Please do
-not redistribute the dataset.
+aggregate results in `results/`. It does not contain the annotated stances themselves. The stance
+labels annotate AASB consultation material; check the applicable terms before redistributing the
+dataset or files derived from it.
 
 ## Pipeline
 
@@ -142,4 +138,5 @@ python -m sim all -c configs/smoke.yaml
 
 - [docs/IMPLEMENTATION_NOTES.md](docs/IMPLEMENTATION_NOTES.md): implementation choices, running
   time and what the tests check.
-- The AASB stance dataset is private; see [Data availability](#data-availability).
+- The AASB stance dataset is public on the Hugging Face hub; see [Data availability](#data-availability)
+  for how to download it and what this repository contains.
