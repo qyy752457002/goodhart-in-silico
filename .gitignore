@@ -14,21 +14,57 @@ dist/
 
 # --- Data ---
 # The AASB dataset is public but is not committed: python -m sim fetch-data downloads it (see README).
+# The CES 2024 files are not committed either: download the Common Content and run python -m sim ces-prepare.
 data/raw/
 # Raw LLM replies contain full prompts and are large; kept locally for resumability.
 data/cache/
 # data/simulated/ (LLM stance distributions) IS committed so experiments reproduce without API calls.
 
-# --- Results: only the paper tables/figures are tracked ---
+# --- Results: only the paper tables/figures and a few summary tables are tracked ---
+# Per-pilot run files (runs.parquet, pilots.parquet), logs and manifests are never tracked.
 results/*
+# scenario S1: paper tables and figures, the within-group diagnostic, two tables of the amplification experiment
 !results/aasb/
 results/aasb/*
 !results/aasb/paper/
+!results/aasb/revision/
+!results/aasb/amplify/
+results/aasb/amplify/*
+!results/aasb/amplify/certificate_gap.csv
+!results/aasb/amplify/uniform_validity.csv
+# scenario S2: paper tables and figures
 !results/s2/
 results/s2/*
 !results/s2/aasb/
 results/s2/aasb/*
 !results/s2/aasb/paper/
+# few-shot personas: paper tables and figures, the within-group diagnostic
+!results/fewshot/
+results/fewshot/*
+!results/fewshot/aasb/
+results/fewshot/aasb/*
+!results/fewshot/aasb/paper/
+!results/fewshot/aasb/revision/
+# second testbed (CES 2024): summary tables only (the report step is not run for it)
+!results/ces/
+results/ces/*
+!results/ces/describe/
+!results/ces/rq1/
+!results/ces/rq2/
+!results/ces/rq3/
+!results/ces/revision/
+results/ces/describe/*
+results/ces/rq1/*
+results/ces/rq2/*
+results/ces/rq3/*
+!results/ces/describe/overview.csv
+!results/ces/describe/packages.csv
+!results/ces/describe/support_by_group.csv
+!results/ces/rq1/tab1_simulators.csv
+!results/ces/rq1/by_group.csv
+!results/ces/rq2/plugin_summary.csv
+!results/ces/rq3/tab2_methods.csv
+!results/ces/rq3/uniform_validity.csv
 
 # --- Private research material ---
 literature/

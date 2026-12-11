@@ -1,0 +1,23 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+simulator & accuracy & macro-F1 & brier & ece & bias & regret\_utilitarian & regret\_nash & regret\_maxmin \\
+\midrule
+r1a\_llama & 0.280 & 0.145 & 0.846 & 0.174 & -0.108 & 0.046 & 0.049 & 0.131 \\
+r1a\_gpt & 0.267 & 0.121 & 0.866 & 0.239 & -0.008 & 0.040 & 0.044 & 0.100 \\
+r4\_llama & 0.369 & 0.183 & 0.828 & 0.220 & -0.038 & 0.050 & 0.050 & 0.083 \\
+r4\_gpt & 0.385 & 0.185 & 0.789 & 0.196 & 0.003 & 0.020 & 0.009 & 0.083 \\
+r4\_gpt\_mean6 & 0.387 & 0.193 & 0.764 & 0.167 & 0.006 & 0.009 & 0.009 & 0.083 \\
+r5\_gpt & 0.403 & 0.199 & 0.748 & 0.164 & -0.002 & 0.023 & 0.009 & 0.025 \\
+r5\_gpt\_first & 0.396 & 0.198 & 0.774 & 0.202 & -0.003 & 0.006 & 0.006 & 0.025 \\
+r0\_prior & \textbf{0.603} & \textbf{0.251} & \textbf{0.553} & 0.072 & -0.001 & 0.000 & 0.000 & 0.050 \\
+uniform & 0.167 & 0.118 & 0.833 & 0.000 & -0.207 & 0.292 & 0.300 & 0.403 \\
+marginal & 0.550 & 0.118 & 0.599 & \textbf{0.000} & 0.000 & 0.040 & 0.044 & 0.100 \\
+group\_marginal & 0.550 & 0.118 & 0.586 & 0.000 & -0.000 & 0.040 & 0.044 & 0.100 \\
+\bottomrule
+\end{tabular}
+\caption{Simulator validity.}
+\label{tab:simulators}
+\end{table}

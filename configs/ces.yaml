@@ -1,0 +1,48 @@
+# Second testbed: CES 2024 (revision 2026-12, TODO.md 9.5). Layered on configs/default.yaml.
+#
+# 1,800 respondents (300 in each of six party x race groups), 18 binary support/oppose proposals,
+# every respondent answers (almost) every proposal: 32,400 cells. Data specification and the rules
+# for groups and items: configs/ces2024_spec.yaml and code/sim/testbeds/ces_prepare.py.
+#
+#   python -m sim ces-prepare -c configs/ces.yaml
+#   python -m sim simulate -c configs/ces.yaml -m r1a_gpt --dry-run
+#   python -m sim simulate -c configs/ces.yaml -m r1a_gpt --limit 30
+#   python -m sim simulate -c configs/ces.yaml -m r1a_gpt
+#   python -m sim simulate -c configs/ces.yaml -m r1a_llama          # optional, local and slow
+#   python -m sim all -c configs/ces.yaml --steps describe rq1 rq2 rq3 --set project.n_jobs=4
+#
+# Outputs: data/simulated/ces/, data/cache/ces/, results/ces/. Nothing of the AASB testbed is touched.
+
+testbed:
+  name: ces
+
+# One call per cell (temperature 0), no sampled members: 32,400 calls per model instead of 194,400.
+# The ensemble rules (Ensemble-LCB and relatives) need members and are therefore not run here.
+# Persona variants: named = the full profile (13 traits); anonymous = the group only. In CES every
+# respondent answers every item, so an anonymous persona has no within-group information and GUARD
+# with it equals pilot-only exactly (TODO.md 9.15); it is not simulated by default.
+simulators:
+  r1a_gpt: {n_samples: 0}
+  r1a_llama: {n_samples: 0}
+  r1b_gpt: {n_samples: 0}
+  r1b_llama: {n_samples: 0}
+
+rq1:
+  simulators: [r1a_gpt, r1a_llama, r0_prior, uniform]
+  contrasts:
+    - [r1a_gpt, r1a_llama, "late vs early cut-off (full profile)"]
+
+rq2:
+  simulators: [r1a_gpt, r1a_llama]
+
+rq3:
+  simulators: [r1a_gpt, r1a_llama, r0_prior]
+  rhos: [0.1, 0.2, 0.3, 0.5]         # pilot of 30, 60, 90, 150 respondents per group
+  reps: 200
+  # ed = adopt every proposal, ifrs = adopt none (AASB names); board does not exist here.
+  methods: [ed, ifrs, oracle, sim_plugin, pilot_only, pilot_sim_plugin, hedgetune, guard, guard_pess,
+            guard_est, guard_cons, guard_ppi, guard_ppi_cf, guard_split]
+  certificates: [betting, hoeffding_serfling]   # count is O(n^2) in the pilot size; pooled is not guaranteed
+  n_boot: 200
+
+on_missing_simulator: skip         # r1a_llama is optional: the CPU steps run with whatever exists

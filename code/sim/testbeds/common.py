@@ -62,6 +62,10 @@ class ProblemPromptSource:
     def options(self, qid: int) -> list:
         return prompts.stance_options()
 
+    def exemplars(self, qid: int) -> list:
+        """Answers of exemplar organisations for the few-shot variant: none on a generic problem."""
+        return []
+
     def context(self, org_index: int, qid: int, anonymous: bool = False) -> list:
         """Stances of the same organisation on other decisions. Never includes the target question
         or any question that shares its decision variable."""

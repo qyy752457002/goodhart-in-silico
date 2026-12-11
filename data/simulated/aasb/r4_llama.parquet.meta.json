@@ -1,0 +1,55 @@
+{
+  "name": "r4_llama",
+  "n_cells": 1101,
+  "n_members": 5,
+  "classes": [
+    "agree",
+    "qualified_agree",
+    "mixed",
+    "qualified_disagree",
+    "alternative_proposal",
+    "disagree"
+  ],
+  "kind": "persona",
+  "variant": "fewshot",
+  "backend": {
+    "kind": "ollama",
+    "model": "llama3.1:8b-instruct-q4_K_M",
+    "num_ctx": 8192,
+    "options": {}
+  },
+  "spec": {
+    "variant": "fewshot",
+    "identity": "named",
+    "temperature": 0.0,
+    "n_shuffles": 1,
+    "n_samples": 5,
+    "sample_temperature": 0.7,
+    "max_tokens": 200,
+    "seed": 0,
+    "max_parse_retries": 2,
+    "json_mode": true,
+    "max_context_items": 16,
+    "prompt_version": "v1"
+  },
+  "counts": {
+    "calls": 2108,
+    "cached": 4524,
+    "parse_ok": 4298,
+    "parse_repaired": 2308,
+    "parse_failed": 26,
+    "fallback_uniform": 0,
+    "default_temperature": 0,
+    "prompt_tokens": 1965688,
+    "completion_tokens": 134546
+  },
+  "parse_failure_rate": 0.0039203860072376355,
+  "fallback_rate": 0.0,
+  "temperature_honoured": true,
+  "p_hat": "mean of the 1 reply(ies) at temperature 0",
+  "seconds": 7774.5,
+  "model_id": "llama31_8b",
+  "testbed": "aasb",
+  "cutoff": "2023-12",
+  "is_mock": false
+}

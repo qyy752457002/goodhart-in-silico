@@ -38,6 +38,37 @@ Each one is also documented in the module cited.
     Streams that belong to one simulator are keyed by the simulator's id, so a simulator gets the
     same numbers in every configuration that lists it. A pilot in RQ3 depends only on the pilot
     fraction and the replication number, so all simulators and rules are compared on the same pilots.
+12. **GUARD-λ** (`guard.power_weight`, `guard.power_tuned_system`; rule `guard_ppi`). The weight of
+    a group is the slope of the true on the simulated coefficients over its pilot, with one
+    intercept per proposal, clipped to [0, 1]; it is 0 when the group has fewer than two pilot
+    organisations or the simulated coefficients do not vary. With weight 0 the rule is the pilot
+    alone, with weight 1 it is GUARD. The estimated weight costs exact unbiasedness; `guard_ppi_cf`
+    estimates the weight applied to a pilot organisation without that organisation. For a simulator
+    fitted on part of the pilot, the moments are taken over the rest of the pilot.
+13. **GUARD-split** (`guard.split_pilot`, `guard.split_lower_bounds`; rule `guard_split`). Each
+    group's pilot is split in its sampling order (`guard.split_select_fraction`). The first part
+    selects the package with the rule `guard.split_rule`; the second part gives a
+    finite-population lower bound on the welfare of that package alone, with a weight on the
+    simulator's predictions that is estimated on the first part (`guard.split_lambda`). No base sets
+    and no worst case per cell are involved. If the second part of a group is empty, its targets
+    count as zero.
+14. **Few-shot personas** (`testbeds/aasb.py`, `configs/fewshot.yaml`). In every group the
+    organisation that addressed the most decision questions is the exemplar; ties are broken by
+    `exemplar_seed`. The rule looks at which questions were addressed, not at the stances. The
+    exemplars are removed from the population, so the simulator does not depend on the pilot. The
+    simulators `r4_gpt_mean6` and `r5_gpt_first` (kind `replies`) re-aggregate stored replies and
+    call no model.
+15. **Second testbed** (`testbeds/ces_prepare.py`, `configs/ces2024_spec.yaml`). `ces-prepare`
+    builds one row per respondent who identifies as Democrat, Republican or Independent, with
+    thirteen persona traits and the support/oppose items. The 18 proposals are fixed by a rule on
+    the full sample (drop items with overall support outside [0.15, 0.85], keep the 18 with the
+    largest range of support across the six groups); 300 respondents per group are drawn once with
+    seed 0. One reply per cell is requested, so the rules that need ensemble members are not run.
+16. **Amplification** (`testbeds/amplify.py`, `experiments/amplify.py`). Every organisation is
+    copied k times with its group, response pattern and true stances, so group welfare is the same
+    for every k. Precomputed personas are copied with their distributions; the synthetic simulators
+    are drawn afresh on the enlarged population. The counting bound is left out because its cost
+    grows quadratically with the pilot.
 
 ## Running time
 

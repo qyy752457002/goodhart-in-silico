@@ -4,6 +4,8 @@ Kinds:
   persona      LLM persona simulator; must be precomputed with `python -m sim simulate` and is then
                loaded from `<paths.simulated_dir>/<testbed>/<id>.parquet`.
   ensemble     mean of other static simulators (`members: [ids]`).
+  replies      the replies of a precomputed persona (`source: <id>`) with p-hat formed in another way
+               (`p_hat: mean` = mean of all replies, `first` = the first reply alone); no model call.
   uniform      uniform guessing.
   oracle       the true stances (reference point).
   synthetic    controlled error injection (`mode: iid | structured | optimistic`, plus parameters).
@@ -19,9 +21,9 @@ import numpy as np
 
 from .. import utils
 from . import fitted, synthetic
-from .base import SimulatorOutput, combine, load_output
+from .base import SimulatorOutput, combine, load_output, reaggregate
 
-STATIC_KINDS = ("persona", "ensemble", "uniform", "oracle", "synthetic")
+STATIC_KINDS = ("persona", "ensemble", "replies", "uniform", "oracle", "synthetic")
 
 
 class MissingSimulatorOutput(FileNotFoundError):
@@ -82,6 +84,11 @@ def load_static(sim_id: str, simulators_cfg: dict, prob, simulated_dir: str, tes
         parts = [load_static(m, simulators_cfg, prob, simulated_dir, testbed, _stack + (sim_id,))
                  for m in spec["members"]]
         out = combine(parts, name=sim_id, weights=spec.get("weights"), members=spec.get("pool", "components"))
+    elif kind == "replies":
+        if "source" not in spec:
+            raise ValueError(f"simulator {sim_id!r}: kind 'replies' needs `source: <persona id>`")
+        base = load_static(spec["source"], simulators_cfg, prob, simulated_dir, testbed, _stack + (sim_id,))
+        out = reaggregate(base, spec.get("p_hat", "mean"), name=sim_id)
     elif kind == "uniform":
         out = SimulatorOutput.uniform(prob.n_cells, sim_id)
     elif kind == "oracle":

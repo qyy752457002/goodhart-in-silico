@@ -16,6 +16,7 @@ strings against your specification.
 from __future__ import annotations
 
 import ast
+import logging
 import os
 import re
 
@@ -26,7 +27,19 @@ from ..data import STANCE_SIGMA, STANCES, Problem
 from ..simulators import prompts
 from .common import ProblemPromptSource, Testbed
 
+log = logging.getLogger(__name__)
+
 CONSULTATION = "A public opinion survey of adults in the United States (Pew Research Center, American Trends Panel)."
+
+# Survey wording of the two consultation-specific prompt texts (see prompts.ANSWER_INTRO).
+SURVEY_SYSTEM_PROMPT = (
+    "You are an expert analyst of public opinion in the United States. Your task is to estimate how a "
+    "specific survey respondent answered a survey question, given who the respondent is. Base the estimate "
+    "on the respondent's characteristics and the positions that people like them typically take. Answer "
+    "with a single JSON object and nothing else."
+)
+SURVEY_ANSWER_INTRO = ("This respondent did answer this question in the survey. Estimate the probability that "
+                       "the answer was each of the following:")
 
 
 def _slug(text: str) -> str:
@@ -36,12 +49,17 @@ def _slug(text: str) -> str:
 class SurveyPromptSource(ProblemPromptSource):
     """Personas are demographic profiles; answer options are the survey's own response options."""
     consultation = CONSULTATION
+    system_prompt = SURVEY_SYSTEM_PROMPT
+    answer_intro = SURVEY_ANSWER_INTRO
 
-    def __init__(self, prob: Problem, profiles: list, minimal: list, option_table: dict):
+    def __init__(self, prob: Problem, profiles: list, minimal: list, option_table: dict,
+                 consultation: str = None):
         super().__init__(prob)
         self._profiles = profiles     # per respondent: full demographic profile text
         self._minimal = minimal       # per respondent: the grouping attribute only
         self._options = option_table  # qid -> [Option]
+        if consultation:
+            self.consultation = consultation
 
     def persona(self, org_index: int, variant: str) -> str:
         """'named' = full demographic profile; 'anonymous' = the grouping attribute only (the
@@ -57,8 +75,11 @@ def load_opinionqa(spec: dict, sigma_map: dict = None, root: str = ".") -> Testb
 
     Required keys: responses_csv, group_column, groups (raw value -> group name), proposals
     (list of {key, support: {answer: stance}, text?}). Optional: info_csv, respondent_id,
-    persona_columns, max_per_group, seed.
+    persona_columns, max_per_group, seed, name (testbed name, default 'opinionqa'), consultation
+    (one-line description of the survey shown in every prompt), group_label (how the grouping
+    attribute is named in the anonymous persona, default: the group column).
     """
+    name = str(spec.get("name") or "opinionqa")
     sigma_map = dict(sigma_map or STANCE_SIGMA)
 
     def path(value):
@@ -120,18 +141,23 @@ def load_opinionqa(spec: dict, sigma_map: dict = None, root: str = ".") -> Testb
         orgs=frame["_id"].tolist(), groups=groups, group_names=sorted(set(groups)), decisions=decisions,
         cell_org=np.array(cell_org, dtype=int), cell_dec=cell_dec, cell_q=cell_dec + 1,
         cell_stance=stances, sigma=np.array([sigma_map[s] for s in stances], dtype=float),
-        sigma_map=sigma_map, questions=questions, name="opinionqa",
+        sigma_map=sigma_map, questions=questions, name=name,
     )
     prob.validate()
 
     persona_cols = [c for c in spec.get("persona_columns", []) if c in frame.columns]
+    missing_cols = [c for c in spec.get("persona_columns", []) if c not in frame.columns]
+    if missing_cols:
+        log.warning("persona columns missing from %s (left out of the profiles): %s", spec["responses_csv"],
+                    missing_cols)
+    group_label = spec.get("group_label") or group_col
     profiles, minimal = [], []
     for rec in frame.to_dict("records"):
         traits = "; ".join(f"{c}: {rec[c]}" for c in persona_cols if str(rec[c]).strip())
         profiles.append(f"a US adult with this profile -- {traits}." if traits else "a US adult.")
-        minimal.append(f"a US adult -- {group_col}: {rec[group_col]}.")
-    source = SurveyPromptSource(prob, profiles, minimal, option_table)
-    return Testbed(name="opinionqa", prob=prob, source=source,
+        minimal.append(f"a US adult -- {group_label}: {rec[group_col]}.")
+    source = SurveyPromptSource(prob, profiles, minimal, option_table, spec.get("consultation"))
+    return Testbed(name=name, prob=prob, source=source,
                    meta={"n_respondents": prob.n_org, "proposal_keys": [p["key"] for p in proposals],
                          "group_column": group_col})
 

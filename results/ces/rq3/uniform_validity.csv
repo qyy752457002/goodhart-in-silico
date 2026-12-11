@@ -1,0 +1,13 @@
+simulator,rho,uniform_valid_betting,lower_valid_betting,uniform_valid_hoeffding_serfling,lower_valid_hoeffding_serfling,n
+r1a_gpt,0.1,1.0,1.0,1.0,1.0,200
+r1a_gpt,0.2,1.0,1.0,1.0,1.0,200
+r1a_gpt,0.3,1.0,1.0,1.0,1.0,200
+r1a_gpt,0.5,1.0,1.0,1.0,1.0,200
+r1a_llama,0.1,1.0,1.0,1.0,1.0,200
+r1a_llama,0.2,1.0,1.0,1.0,1.0,200
+r1a_llama,0.3,1.0,1.0,1.0,1.0,200
+r1a_llama,0.5,1.0,1.0,1.0,1.0,200
+r0_prior,0.1,1.0,1.0,1.0,1.0,200
+r0_prior,0.2,1.0,1.0,1.0,1.0,200
+r0_prior,0.3,0.995,0.995,1.0,1.0,200
+r0_prior,0.5,1.0,1.0,1.0,1.0,200

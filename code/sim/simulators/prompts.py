@@ -4,6 +4,9 @@ Methodology map (03_methodology.md): sections 2.1 and 2.3.
   R1a named persona      organisation name + stakeholder type + proposal text
   R1b anonymous persona  stakeholder type + one-sentence description (no name) + proposal text
   R2  context persona    as above, plus the organisation's positions on other questions
+  R4  few-shot persona   as R1a/R1b, plus how a few fixed exemplar organisations (one per stakeholder
+                         group, removed from the evaluation population) answered the same question
+                         (revision 2026-12, TODO.md 9.4 (a))
 
 The model is asked to *verbalise a probability distribution* over the stance classes as JSON
 (Meister et al., 2025), conditional on the organisation having answered the question. The order in
@@ -35,6 +38,12 @@ SYSTEM_PROMPT = (
     "given who the respondent is. Base the estimate on the respondent's interests and the positions "
     "that respondents of its kind typically take. Answer with a single JSON object and nothing else."
 )
+
+# Line that introduces the answer categories. A prompt source may set `system_prompt` and `answer_intro`
+# to replace these two consultation-specific texts (survey testbeds do); the AASB source does not, so its
+# prompts, and with them the cache keys of every reply collected so far, are unchanged.
+ANSWER_INTRO = ("This respondent did answer this question in its written submission. Estimate the probability "
+                "that its answer falls into each of the following categories:")
 
 # Stance classes of Dataset A, described for the model. The wording is ours (no annotation codebook
 # is distributed with the dataset): edit it if the AASB staff definitions become available.
@@ -85,6 +94,14 @@ class ContextItem:
     rationale: str = ""
 
 
+@dataclass(frozen=True)
+class ExemplarItem:
+    """How another organisation (an exemplar, never the respondent) answered the same question."""
+    description: str      # its stakeholder type, without its name
+    stance_text: str
+    rationale: str = ""
+
+
 class PromptSource(Protocol):
     """What a testbed must provide so that the persona runner can build prompts."""
     consultation: str
@@ -94,6 +111,7 @@ class PromptSource(Protocol):
     def background(self, qid: int) -> str: ...
     def options(self, qid: int) -> list: ...
     def context(self, org_index: int, qid: int, anonymous: bool) -> list: ...
+    def exemplars(self, qid: int) -> list: ...   # optional: only the few-shot variant asks for it
 
 
 def stance_options() -> list:
@@ -153,17 +171,30 @@ def context_block(items: list, max_items: int = 12, max_chars: int = 220) -> str
     return "\n".join(lines) + "\n\n"
 
 
+def exemplar_block(items: list, max_chars: int = 220) -> str:
+    if not items:
+        return ""
+    lines = ["For reference, this is how some other respondents to this consultation answered the same "
+             "question (each is a different organisation, described by its type only):"]
+    for j, item in enumerate(items, 1):
+        line = f"{j}. {item.description[:1].upper()}{item.description[1:]}: {item.stance_text}."
+        if item.rationale:
+            line += f" Reasons: {_truncate(item.rationale, max_chars)}"
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
 def build_messages(source: PromptSource, org_index: int, qid: int, variant: str, options: list,
                    identity: str = "named", max_context_items: int = 12) -> list:
     """Chat messages for one (organisation, question) cell.
 
-    variant:  'named' | 'anonymous' | 'context'
-    identity: for the context variant, whether the persona itself is named or anonymous.
+    variant:  'named' | 'anonymous' | 'context' | 'fewshot'
+    identity: for the context and few-shot variants, whether the persona itself is named or anonymous.
     options:  answer options in the order they should be listed (already shuffled).
     """
-    if variant not in ("named", "anonymous", "context"):
+    if variant not in ("named", "anonymous", "context", "fewshot"):
         raise ValueError(f"unknown persona variant {variant!r}")
-    persona_variant = identity if variant == "context" else variant
+    persona_variant = identity if variant in ("context", "fewshot") else variant
     if persona_variant not in ("named", "anonymous"):
         raise ValueError(f"unknown identity {identity!r}")
     parts = [f"Consultation: {source.consultation}\n",
@@ -176,16 +207,20 @@ def build_messages(source: PromptSource, org_index: int, qid: int, variant: str,
         items = source.context(org_index, qid, anonymous=(persona_variant == "anonymous"))
         parts.append(context_block(items, max_context_items).rstrip("\n") + "\n" if items else
                      "No other positions of this respondent are available.\n")
+    if variant == "fewshot":
+        examples = source.exemplars(qid) if hasattr(source, "exemplars") else []
+        parts.append(exemplar_block(examples) if examples else
+                     "No other respondent's answer to this question is available for reference.\n")
     listing = "\n".join(f"- \"{o.key}\": {o.text}" for o in options)
     parts.append(
-        "This respondent did answer this question in its written submission. Estimate the probability "
-        "that its answer falls into each of the following categories:\n"
+        f"{getattr(source, 'answer_intro', ANSWER_INTRO)}\n"
         f"{listing}\n\n"
         "Return one JSON object that maps every category key to a probability between 0 and 1. "
         "The probabilities must sum to 1. Use exactly these keys and no others.\n"
         f"{KEYS_MARKER}{json.dumps([o.key for o in options])}"
     )
-    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": "\n".join(parts)}]
+    system = getattr(source, "system_prompt", SYSTEM_PROMPT)
+    return [{"role": "system", "content": system}, {"role": "user", "content": "\n".join(parts)}]
 
 
 def keys_in_prompt(messages: list) -> list:

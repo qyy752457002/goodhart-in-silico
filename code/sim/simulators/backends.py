@@ -16,6 +16,7 @@ environment variable named in the model configuration and are never written to d
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import logging
 import os
@@ -92,14 +93,20 @@ def post_json(url: str, payload: dict, headers: dict = None, timeout: float = 12
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as err:
-            detail = err.read().decode("utf-8", errors="replace")
+            try:
+                detail = err.read().decode("utf-8", errors="replace")
+            except (http.client.HTTPException, OSError) as read_err:   # the error body itself was cut off
+                detail = f"(error body unreadable: {read_err!r})"
             # an exhausted account is reported with status 429 but waiting does not help
             if err.code not in RETRY_STATUS or "insufficient_quota" in detail or "billing_hard_limit" in detail:
                 raise BackendHTTPError(err.code, url, detail) from err
             last_error = f"HTTP {err.code}: {detail[:500]}"
             retry_after = err.headers.get("Retry-After") if err.headers else None
             wait = float(retry_after) if retry_after and retry_after.replace(".", "", 1).isdigit() else None
-        except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as err:
+        except (http.client.HTTPException, OSError, ValueError) as err:
+            # every transport-level failure is transient: OSError covers URLError, timeouts, refused or
+            # reset connections and SSL errors; http.client.HTTPException covers a reply cut off
+            # mid-body (IncompleteRead) or a bad status line; ValueError covers an undecodable body
             last_error, wait = repr(err), None
         if attempt == max_retries:
             break

@@ -1,0 +1,61 @@
+simulator,objective,rho,method,value,series
+r4_llama,utilitarian,0.2,guard,0.6351157911285272,true welfare
+r4_llama,utilitarian,0.3,guard,0.6456740120821175,true welfare
+r4_llama,utilitarian,0.4,guard,0.6522979185624004,true welfare
+r4_llama,utilitarian,0.5,guard,0.6556678457860711,true welfare
+r4_llama,utilitarian,0.2,pilot_only,0.6374918628924101,true welfare
+r4_llama,utilitarian,0.3,pilot_only,0.6460363320021791,true welfare
+r4_llama,utilitarian,0.4,pilot_only,0.6506623661438278,true welfare
+r4_llama,utilitarian,0.5,pilot_only,0.6546696122672049,true welfare
+r4_llama,utilitarian,0.2,sim_plugin,0.6157309849764392,true welfare
+r4_llama,utilitarian,0.3,sim_plugin,0.6157309849764392,true welfare
+r4_llama,utilitarian,0.4,sim_plugin,0.6157309849764392,true welfare
+r4_llama,utilitarian,0.5,sim_plugin,0.6157309849764392,true welfare
+r4_llama,utilitarian,0.2,pilot_sim_plugin,0.6266168124031345,true welfare
+r4_llama,utilitarian,0.3,pilot_sim_plugin,0.6384540435996647,true welfare
+r4_llama,utilitarian,0.4,pilot_sim_plugin,0.6495541013784987,true welfare
+r4_llama,utilitarian,0.5,pilot_sim_plugin,0.6553006007963831,true welfare
+r4_llama,utilitarian,0.2,guard,0.1411354820783728,certificate
+r4_llama,utilitarian,0.3,guard,0.2075460698867297,certificate
+r4_llama,utilitarian,0.4,guard,0.2796917845578758,certificate
+r4_llama,utilitarian,0.5,guard,0.3421575324396367,certificate
+r4_llama,nash,0.2,guard,0.6353678010442586,true welfare
+r4_llama,nash,0.3,guard,0.645231586140982,true welfare
+r4_llama,nash,0.4,guard,0.6519929711746878,true welfare
+r4_llama,nash,0.5,guard,0.6553365999165728,true welfare
+r4_llama,nash,0.2,pilot_only,0.637933324952605,true welfare
+r4_llama,nash,0.3,pilot_only,0.6461615365705059,true welfare
+r4_llama,nash,0.4,pilot_only,0.6502701950732397,true welfare
+r4_llama,nash,0.5,pilot_only,0.6538847822847613,true welfare
+r4_llama,nash,0.2,sim_plugin,0.614555189986045,true welfare
+r4_llama,nash,0.3,sim_plugin,0.614555189986045,true welfare
+r4_llama,nash,0.4,sim_plugin,0.614555189986045,true welfare
+r4_llama,nash,0.5,sim_plugin,0.614555189986045,true welfare
+r4_llama,nash,0.2,pilot_sim_plugin,0.6251219164620898,true welfare
+r4_llama,nash,0.3,pilot_sim_plugin,0.6376781797971365,true welfare
+r4_llama,nash,0.4,pilot_sim_plugin,0.6487856461277245,true welfare
+r4_llama,nash,0.5,pilot_sim_plugin,0.6548938589028691,true welfare
+r4_llama,nash,0.2,guard,0.1402076690352698,certificate
+r4_llama,nash,0.3,guard,0.2068731722276442,certificate
+r4_llama,nash,0.4,guard,0.278620914590525,certificate
+r4_llama,nash,0.5,guard,0.3414008112826598,certificate
+r4_llama,maxmin,0.2,guard,0.5942925158997096,true welfare
+r4_llama,maxmin,0.3,guard,0.6080456691576042,true welfare
+r4_llama,maxmin,0.4,guard,0.616105947312964,true welfare
+r4_llama,maxmin,0.5,guard,0.6213147876289624,true welfare
+r4_llama,maxmin,0.2,pilot_only,0.5959843171950726,true welfare
+r4_llama,maxmin,0.3,pilot_only,0.6095475890254365,true welfare
+r4_llama,maxmin,0.4,pilot_only,0.6160125351128501,true welfare
+r4_llama,maxmin,0.5,pilot_only,0.620064952069611,true welfare
+r4_llama,maxmin,0.2,sim_plugin,0.566903807514295,true welfare
+r4_llama,maxmin,0.3,sim_plugin,0.566903807514295,true welfare
+r4_llama,maxmin,0.4,sim_plugin,0.566903807514295,true welfare
+r4_llama,maxmin,0.5,sim_plugin,0.566903807514295,true welfare
+r4_llama,maxmin,0.2,pilot_sim_plugin,0.5829637305496779,true welfare
+r4_llama,maxmin,0.3,pilot_sim_plugin,0.5968623038142316,true welfare
+r4_llama,maxmin,0.4,pilot_sim_plugin,0.6037272501269163,true welfare
+r4_llama,maxmin,0.5,pilot_sim_plugin,0.616382472954014,true welfare
+r4_llama,maxmin,0.2,guard,0.1253513065239546,certificate
+r4_llama,maxmin,0.3,guard,0.1893861718707489,certificate
+r4_llama,maxmin,0.4,guard,0.2541556326227391,certificate
+r4_llama,maxmin,0.5,guard,0.3201209850516935,certificate

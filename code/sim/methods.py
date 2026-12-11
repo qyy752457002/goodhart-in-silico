@@ -54,11 +54,22 @@ class RepContext:
         return self._get(("bounds", kind), lambda: guard.certificate_bounds(
             self.engine, self.pilot, kind, self.stream("pooled") if kind == "pooled" else None))
 
+    def power_tuned(self, crossfit: bool) -> tuple:
+        """(system, per-group weight) of GUARD-lambda (plug-in or cross-fitted weight)."""
+        return self._get(("power_tuned", bool(crossfit)),
+                         lambda: guard.power_tuned_system(self.engine, self.pilot, crossfit=bool(crossfit)))
+
+    def split(self, objective: str) -> dict:
+        """GUARD-split's selection and its own certificate (see `guard.split_select_certify`)."""
+        return self._get(("split", objective), lambda: guard.split_select_certify(self.engine, self.pilot, objective))
+
     def system(self, name: str) -> welfare.Affine:
         builders = {
             "pilot_sim": lambda: baselines.pilot_sim_system(self.engine, self.pilot),
             "pilot_only": lambda: baselines.pilot_only_system(self.engine, self.pilot),
             "rectified": lambda: guard.rectified_system(self.engine, self.pilot),
+            "ppi": lambda: self.power_tuned(False)[0],
+            "ppi_cf": lambda: self.power_tuned(True)[0],
         }
         if name not in builders:
             raise ValueError(f"unknown system {name!r}")
@@ -173,6 +184,27 @@ def _guard_cons(ctx, obj):
                      ctx.table("rectified"))
 
 
+def _guard_ppi(crossfit: bool):
+    name = "ppi_cf" if crossfit else "ppi"
+
+    def rule(ctx, obj):
+        lam = ctx.power_tuned(crossfit)[1]
+        extra = {f"ppi_lambda[{g}]": float(v) for g, v in zip(ctx.engine.prob.group_names, lam)}
+        return Selection(ctx.argmax(name, obj), ctx.table(name), extra)
+    return rule
+
+
+def _guard_split(ctx, obj):
+    """Selected on part of the pilot; carries its own single-package certificate `cert_split` (the
+    uniform certificates are attached as for every rule)."""
+    res = ctx.split(obj)
+    extra = {"cert_split": res["certificate"]}
+    for g, name in enumerate(ctx.engine.prob.group_names):
+        extra[f"split_lambda[{name}]"] = float(res["lam"][g])
+        extra[f"split_n_certify[{name}]"] = int(res["n_certify"][g])
+    return Selection(res["index"], None, extra)
+
+
 METHODS = {
     # fixed packages
     "ed": _fixed(lambda e, obj: e.space.ed_index),
@@ -192,6 +224,10 @@ METHODS = {
     "guard_pess": _from_system("lower"),
     "guard_est": _from_system("lower_est"),
     "guard_cons": _guard_cons,
+    # revision (TODO.md section 9)
+    "guard_ppi": _guard_ppi(False),
+    "guard_ppi_cf": _guard_ppi(True),
+    "guard_split": _guard_split,
 }
 
 NEEDS_MEMBERS = {"ens_lcb", "ens_wco", "pilot_ens_lcb"}
@@ -205,6 +241,8 @@ METHOD_LABELS = {
     "ens_wco": "Ensemble worst case", "pilot_ens_lcb": "Pilot + Ensemble-LCB",
     "hedgetune": "HedgeTune", "guard": "GUARD (rectify)", "guard_pess": "GUARD-pess",
     "guard_est": "GUARD-est", "guard_cons": "GUARD-cons",
+    "guard_ppi": "GUARD-lambda (power-tuned)", "guard_ppi_cf": "GUARD-lambda (cross-fitted)",
+    "guard_split": "GUARD-split",
 }
 
 
@@ -242,5 +280,9 @@ def run_replication(engine: DesignEngine, pilot: Pilot, rng: np.random.Generator
             row.update(ctx.certificates(sel.index, objective, certificate_kinds))
             if sel.extra:
                 row.update(sel.extra)
+                # a rule's own certificate (e.g. GUARD-split's): coverage is judged here, against the truth,
+                # so that the rule itself never reads a target's stance
+                for key in [k for k in sel.extra if k.startswith("cert_")]:
+                    row[f"covered_{key[len('cert_'):]}"] = bool(row["true_welfare"] >= sel.extra[key] - 1e-12)
             rows.append(row)
     return rows, ctx.pilot_record(certificate_kinds)

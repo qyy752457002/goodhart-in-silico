@@ -14,6 +14,12 @@ Variants implemented here:
   GUARD-est    decide with a plug-in (no-margin) lower bound   `certificate_bounds(kind='est')`
   GUARD-cons   only revise proposals with a certified gain     `conservative_select`
   GUARD-count / GUARD-pooled are alternative *certificates*    `certificate_bounds(kind=...)`
+Added for the revision (TODO.md section 9):
+  GUARD-lambda power-tuned rectification (PPI++): a weight     `power_tuned_system`
+               between the pilot alone (0) and GUARD (1)
+  GUARD-split  select on half of the pilot, certify that one   `split_select_certify`
+               package with the other half
+  diagnostic   within-group information of a simulator        `within_group_information`
 """
 from __future__ import annotations
 
@@ -22,7 +28,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import stats as sps
 
-from . import bounds, certify, welfare
+from . import baselines, bounds, certify, welfare
 from .engine import DesignEngine
 from .pilot import Pilot
 from .welfare import Affine
@@ -56,6 +62,243 @@ def rectified_system(engine: DesignEngine, pilot: Pilot) -> Affine:
     c = (known_sum.c + target_sim.c - m * dc) / e.sizes
     D = (known_sum.D + target_sim.D - m[:, None] * dD) / e.sizes[:, None]
     return Affine(c, D)
+
+
+# ----------------------------------------------------------------------------------------------
+# Power-tuned rectification (PPI++; revision plan 9.2): between the pilot alone and GUARD
+# ----------------------------------------------------------------------------------------------
+#
+# Every utility can be written u_i(a) = 1/2 + sum_j d_ij (a_j - 1/2), because phi(s, 1/2) = 1/2 for every
+# stance. With a simple random pilot P of n organisations from a group of N (all of them calibration
+# organisations), the family
+#
+#     W~^lam(a) = mean_P u(a) - lam * (mean_P u-hat(a) - mean_group u-hat(a))
+#
+# contains the pilot-only estimate (lam = 0) and GUARD's rectified estimate (lam = 1). Its variance over
+# the draw of the pilot is (1 - n/N) S^2(u(a) - lam u-hat(a)) / n, S^2 the within-group variance. Averaged
+# over a uniformly random package, S^2(u(a) - lam u-hat(a)) becomes (1/4) sum_j S^2(d_j - lam d-hat_j), so
+#
+#     lam* = sum_j S(d_j, d-hat_j) / sum_j S^2(d-hat_j),
+#
+# and GUARD (lam = 1) beats the pilot alone on average iff sum_j S^2(d-hat_j - d_j) < sum_j S^2(d_j). The
+# best lam reduces the variance of the pilot alone by the factor 1 - rho_g^2, rho_g the within-group
+# correlation of d and d-hat pooled over proposals (`within_group_information`). A simulator that says the
+# same about every organisation of a group therefore cannot beat the pilot alone, however accurate it is
+# on average. The decision rule estimates lam* by the pilot's own slope, sum_j s(d_j, d-hat_j) /
+# sum_j s^2(d-hat_j) over the calibration organisations (exactly 1 for a perfect simulator), and clips it
+# to [0, 1]. With this slope W~^lam is the regression estimator of survey sampling (Cochran 1977, ch. 7)
+# applied to every package at once; PPI++ (Angelopoulos et al., 2023) tunes the same weight. The
+# certificate is not affected: Theorem 1 holds for any rule.
+
+def _sample_cov(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Column-wise sample covariance (denominator n - 1) of two (n, k) arrays; zeros when n < 2."""
+    n = x.shape[0]
+    if n < 2:
+        return np.zeros(x.shape[1])
+    return ((x - x.mean(0)) * (y - y.mean(0))).sum(0) / (n - 1)
+
+
+def power_weight(true_D: np.ndarray, sim_D: np.ndarray, scope: str = "group"):
+    """Estimated lam*: the slope of the true on the simulated coefficients over the calibration rows.
+
+    scope 'group'       one weight for all proposals (the uniform-package criterion above): a float;
+          'coordinate'  one weight per proposal: (Q,) array.
+    Clipped to [0, 1]; 0 when it cannot be estimated (fewer than two calibration organisations, or a
+    simulator that does not vary across them). With 'coordinate', a proposal on which the simulator does
+    not vary across the calibration rows gets the group's pooled weight."""
+    num = _sample_cov(true_D, sim_D)
+    den = _sample_cov(sim_D, sim_D)
+    total = float(den.sum())
+    pooled = float(np.clip(num.sum() / total, 0.0, 1.0)) if (true_D.shape[0] >= 2 and total > 1e-15) else 0.0
+    if scope == "group":
+        return pooled
+    if scope == "coordinate":
+        ok = den > 1e-15
+        lam = np.where(ok, num / np.where(ok, den, 1.0), pooled)
+        return np.clip(lam, 0.0, 1.0)
+    raise ValueError(f"unknown ppi_scope {scope!r} (use 'group' or 'coordinate')")
+
+
+def power_tuned_system(engine: DesignEngine, pilot: Pilot, scope: str = None,
+                       crossfit: bool = False) -> tuple[Affine, np.ndarray]:
+    """GUARD-lambda: rectified welfare with a power-tuned weight per group (PPI++).
+
+    Returns (system, lam) with lam the (G,) mean weight per group (diagnostic). The system is
+    (1 - lam) * pilot-only + lam * GUARD, coordinate by coordinate when scope = 'coordinate'.
+
+    crossfit: estimate the weight of each calibration organisation without that organisation
+    (leave-one-out), so that no stance both sets the weight and enters the estimate with it:
+        W~(a) = (1/n) sum_{i in P} [ u_i(a) - lam_{-i} (u-hat_i(a) - mean_group u-hat(a)) ].
+    It needs three or more calibration organisations and a simulator that does not depend on the pilot
+    in that group; otherwise the plug-in weight is used.
+    """
+    e = engine
+    scope = scope or e.settings.ppi_scope
+    po = baselines.pilot_only_system(e, pilot)
+    rect = rectified_system(e, pilot)
+    c, D = np.empty(e.G), np.empty((e.G, e.Q))
+    lam_mean = np.zeros(e.G)
+    for g, calib in enumerate(pilot.calib_order):
+        calib = np.asarray(calib, dtype=int)
+        in_g = e.gi == g
+        pop = np.flatnonzero(in_g & ~pilot.fit)     # the population the calibration sample was drawn from
+        if crossfit and len(calib) >= 3 and not (in_g & pilot.fit).any():
+            lams = [power_weight(e.true_org.D[np.delete(calib, k)], e.sim_org.D[np.delete(calib, k)], scope)
+                    for k in range(len(calib))]
+            lams = np.array([np.broadcast_to(lk, (e.Q,)) for lk in lams])                # (n, Q)
+            centred = e.sim_org.D[calib] - e.sim_org.D[pop].mean(0)
+            D[g] = (e.true_org.D[calib] - lams * centred).mean(0)
+            if scope == "group":
+                centred_c = e.sim_org.c[calib] - e.sim_org.c[pop].mean()
+                c[g] = (e.true_org.c[calib] - lams[:, 0] * centred_c).mean()
+            else:
+                c[g] = 0.5 - 0.5 * D[g].sum()
+            lam_mean[g] = float(lams.mean())
+            continue
+        lam = power_weight(e.true_org.D[calib], e.sim_org.D[calib], scope)
+        D[g] = (1.0 - lam) * po.D[g] + lam * rect.D[g]
+        c[g] = (1.0 - lam) * po.c[g] + lam * rect.c[g] if scope == "group" else 0.5 - 0.5 * D[g].sum()
+        lam_mean[g] = float(np.mean(lam))
+    return Affine(c, D), lam_mean
+
+
+def within_group_information(engine: DesignEngine) -> list:
+    """How much a simulator knows about differences *within* each group (revision plan 9.2 (b)).
+
+    Evaluation only: uses the true stances of every organisation. Per group g, with d_j and d-hat_j
+    the true and simulated proposal coefficients of the group's organisations and S the within-group
+    (co)variance (denominator N_g - 1):
+
+      corr         rho_g = sum_j S(d_j, d-hat_j) / sqrt(sum_j S^2(d_j) sum_j S^2(d-hat_j))
+      var_ratio    sum_j S^2(d-hat_j - d_j) / sum_j S^2(d_j): variance of GUARD's estimate relative to
+                   the pilot alone, averaged over packages (< 1: rectifying beats the pilot alone)
+      lam_star     sum_j S(d_j, d-hat_j) / sum_j S^2(d-hat_j): the best weight of GUARD-lambda
+      best_ratio   1 - rho_g^2: variance of the best weight relative to the pilot alone
+      cell_corr    median over questions of the within-group correlation of true and simulated support
+                   on the cells that answered (questions with fewer than three such cells, or on which the
+                   simulator or the truth does not vary within the group, are skipped; NaN if none is left)
+
+    The coefficients d_ij carry the response pattern as well as the stance: an organisation that did not
+    address proposal j has d_ij = d-hat_ij = 0. A simulator that predicts the same stance for a whole
+    group can therefore still have corr > 0 and var_ratio < 1, because it is told which questions each
+    organisation answered; cell_corr measures the stance-level information alone.
+    """
+    e, prob = engine, engine.prob
+    out = []
+    for g, name in enumerate(prob.group_names):
+        idx = np.flatnonzero(e.gi == g)
+        d, dh = e.true_org.D[idx], e.sim_org.D[idx]
+        s_dd = float(_sample_cov(d, d).sum())
+        s_hh = float(_sample_cov(dh, dh).sum())
+        s_dh = float(_sample_cov(d, dh).sum())
+        s_rr = float(_sample_cov(dh - d, dh - d).sum())
+        corr = s_dh / np.sqrt(s_dd * s_hh) if s_dd > 0 and s_hh > 0 else np.nan
+        cells = np.flatnonzero(e.gi[prob.cell_org] == g)
+        per_q = []
+        for q in np.unique(prob.cell_q[cells]):
+            cq = cells[prob.cell_q[cells] == q]
+            x, y = prob.sigma[cq], e.sim_sigma[cq]
+            if len(cq) >= 3 and x.std() > 1e-12 and y.std() > 1e-12:
+                per_q.append(float(np.corrcoef(x, y)[0, 1]))
+        out.append({"group": name, "N": int(len(idx)), "corr": corr,
+                    "var_ratio": s_rr / s_dd if s_dd > 0 else np.nan,
+                    "lam_star": s_dh / s_hh if s_hh > 0 else np.nan,
+                    "best_ratio": 1.0 - corr ** 2 if np.isfinite(corr) else 1.0,
+                    "cell_corr": float(np.median(per_q)) if per_q else np.nan,
+                    "n_q_cell_corr": len(per_q)})
+    return out
+
+
+# ----------------------------------------------------------------------------------------------
+# Sample-split certificate (revision plan 9.3 (b)): certify one selected package
+# ----------------------------------------------------------------------------------------------
+
+def split_pilot(engine: DesignEngine, pilot: Pilot, fraction: float = None) -> tuple[Pilot, tuple]:
+    """Split each group's calibration organisations, in their (random) sampling order, into a
+    selection part (the first round(fraction * n), at least one and leaving at least one when n >= 2)
+    and a certification part. Returns (pilot seen by the selection, certification indices per group).
+    Given the selection part, the certification part is a simple random sample of the organisations
+    outside the selection part and the fitting part."""
+    fraction = engine.settings.split_select_fraction if fraction is None else float(fraction)
+    known = pilot.fit.copy()
+    sel, cert = [], []
+    for calib in pilot.calib_order:
+        calib = np.asarray(calib, dtype=int)
+        n = len(calib)
+        k = n if n < 2 else int(min(n - 1, max(1, np.floor(fraction * n + 0.5))))
+        sel.append(calib[:k])
+        cert.append(calib[k:])
+        known[calib[:k]] = True
+    return Pilot(known=known, fit=pilot.fit.copy(), calib_order=tuple(sel)), tuple(cert)
+
+
+def split_lower_bounds(engine: DesignEngine, pilot: Pilot, a: np.ndarray, select_pilot: Pilot,
+                       cert_order: tuple) -> tuple[np.ndarray, np.ndarray]:
+    """(G,) lower bounds on W_g(a) for ONE package a chosen without the certification part.
+
+    For group g let R be its certification organisations (in sampling order) and T its targets.
+    With weight lam in [0, 1] chosen on the selection part (estimated lam* for this package, or the
+    fixed value `split_lambda`), z_i = u_i(a) - lam u-hat_i(a) lies in [-lam, 1]; a lower confidence
+    bound on the mean of z over R + T (betting or Hoeffding-Serfling, as the main certificate) gives
+        sum_T u_i(a) >= |R + T| mu-_z - sum_R z_i + lam sum_T u-hat_i(a),
+    clipped to [0, |T|]. Valid with probability >= 1 - delta_g per group given the selection part;
+    no base sets, no per-cell worst case. Returns (lower bounds, weights used)."""
+    e, s = engine, engine.settings
+    a = np.asarray(a, dtype=float)
+    u = e.true_org.at(a)
+    uh = e.sim_org.at(a)
+    delta_g = s.delta_per_group(e.G)
+    ucb = (bounds.get_ucb("betting", c=s.betting_c, strategy=s.betting_strategy) if s.ucb == "betting"
+           else bounds.hoeffding_serfling_ucb)
+    lower, lam_used = np.zeros(e.G), np.zeros(e.G)
+    for g in range(e.G):
+        in_g = e.gi == g
+        known = np.flatnonzero(in_g & pilot.known)
+        tgt = np.flatnonzero(in_g & pilot.target)
+        cert = np.asarray(cert_order[g], dtype=int)
+        sel = np.asarray(select_pilot.calib_order[g], dtype=int)
+        pop = np.r_[cert, tgt]
+        if s.split_lambda == "tuned":
+            lam = power_weight(u[sel][:, None], uh[sel][:, None], "group")
+        else:
+            lam = float(np.clip(float(s.split_lambda), 0.0, 1.0))
+        lam_used[g] = lam
+        if len(tgt) == 0:
+            sum_t = 0.0
+        elif len(cert) == 0:
+            sum_t = 0.0                                   # nothing to certify with: targets count as zero
+        else:
+            z = u[pop] - lam * uh[pop]
+            x = (z + lam) / (1.0 + lam)                   # in [0, 1]
+            mu_lo_x = 1.0 - ucb(1.0 - x[: len(cert)], len(pop), float(delta_g[g]))
+            mu_lo_z = (1.0 + lam) * mu_lo_x - lam
+            sum_t = len(pop) * mu_lo_z - z[: len(cert)].sum() + lam * uh[tgt].sum()
+            sum_t = float(np.clip(sum_t, 0.0, len(tgt)))
+        lower[g] = (u[known].sum() + sum_t) / e.sizes[g]
+    return lower, lam_used
+
+
+def split_select_certify(engine: DesignEngine, pilot: Pilot, objective: str, rule: str = None) -> dict:
+    """GUARD-split: select with the selection part of the pilot, certify that package alone with the
+    certification part (`split_lower_bounds`).
+
+    rule: 'guard' (rectified) or 'ppi' (power-tuned) on the selection part; default `split_rule`.
+    Returns index, certificate M_p(L(a-hat)), lower (G,), lam (G,), n_select (G,), n_certify (G,)."""
+    e = engine
+    rule = rule or e.settings.split_rule
+    sel_pilot, cert_order = split_pilot(e, pilot)
+    if rule == "guard":
+        system = rectified_system(e, sel_pilot)
+    elif rule == "ppi":
+        system = power_tuned_system(e, sel_pilot)[0]
+    else:
+        raise ValueError(f"unknown split_rule {rule!r} (use 'guard' or 'ppi')")
+    k = e.space.argmax(e.values(system.table(), objective))
+    lower, lam = split_lower_bounds(e, pilot, e.space.package(k), sel_pilot, cert_order)
+    return {"index": int(k), "certificate": float(welfare.power_mean(lower, welfare.objective_p(objective), e._w())),
+            "lower": lower, "lam": lam,
+            "n_select": np.array([len(c) for c in sel_pilot.calib_order]),
+            "n_certify": np.array([len(c) for c in cert_order])}
 
 
 # ----------------------------------------------------------------------------------------------

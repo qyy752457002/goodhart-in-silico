@@ -36,8 +36,17 @@ class AasbPromptSource(ProblemPromptSource):
 
     def __init__(self, prob: data.Problem, cells: pd.DataFrame, questions: dict, decision_map: dict,
                  context_mode: str = "outside", context_questions: list = None, profiles: dict = None,
-                 use_rationale: bool = True):
+                 use_rationale: bool = True, exemplars: pd.DataFrame = None, exemplar_use_rationale: bool = True):
+        """exemplars: responded cells of the exemplar organisations (few-shot variant), with a column
+        `fine_type`. They must not be organisations of `prob`: an exemplar is never a respondent."""
         super().__init__(prob)
+        self._exemplars = None
+        if exemplars is not None and len(exemplars):
+            overlap = set(exemplars["org"]) & set(prob.orgs)
+            if overlap:
+                raise ValueError(f"exemplar organisations are also respondents of the problem: {sorted(overlap)}")
+            self._exemplars = exemplars.sort_values(["group", "org"])
+        self.exemplar_use_rationale = exemplar_use_rationale
         if context_mode not in ("outside", "loo", "explicit"):
             raise ValueError(f"unknown context_mode {context_mode!r}")
         self.questions = questions            # qid -> {"question", "background"} for all questions
@@ -77,6 +86,22 @@ class AasbPromptSource(ProblemPromptSource):
         if self.context_mode == "explicit":
             return other in self.context_questions
         return True
+
+    def exemplars(self, qid: int) -> list:
+        """How the exemplar organisations answered question `qid` (few-shot variant), in group order.
+        Described by stakeholder type only; their names are removed from the reasons."""
+        if self._exemplars is None:
+            return []
+        items = []
+        for r in self._exemplars[self._exemplars["qid"] == int(qid)].itertuples():
+            rationale = ""
+            if self.exemplar_use_rationale:
+                rationale = " ".join(str(r.key_rationale).split())
+                rationale = "" if rationale.upper() in ("", "NONE", "NAN") else prompts.redact(rationale, r.org)
+            items.append(prompts.ExemplarItem(
+                description=prompts.FINE_TYPE_DESCRIPTIONS.get(r.fine_type, "a respondent to the consultation"),
+                stance_text=prompts.STANCE_WORDS[r.answer], rationale=rationale))
+        return items
 
     def context(self, org_index: int, qid: int, anonymous: bool = False) -> list:
         org = self.prob.orgs[org_index]
@@ -120,6 +145,35 @@ def context_matrix(prob: data.Problem, cells: pd.DataFrame, decision_map: dict) 
     return mat, qids
 
 
+def choose_exemplars(responded: pd.DataFrame, groups: dict, decision_map: dict, per_group: int,
+                     seed: int = 0, explicit: list = None) -> list:
+    """Exemplar organisations for the few-shot persona (TODO.md 9.4 (a)).
+
+    explicit: use exactly these organisations. Otherwise, in every group, the `per_group` organisations
+    that addressed the most decision questions (so that an exemplar exists for as many questions as
+    possible); ties are broken by a fixed random order (`seed`). The rule looks at which questions were
+    answered, not at the answers."""
+    if explicit:
+        unknown = sorted(set(explicit) - set(groups))
+        if unknown:
+            raise ValueError(f"exemplar organisations not in the organisation table: {unknown}")
+        return sorted(explicit)
+    if per_group <= 0:
+        return []
+    answered = (responded[responded["qid"].isin(decision_map)].groupby("org")["qid"].nunique())
+    rng = np.random.default_rng(int(seed))
+    chosen = []
+    by_group = {}
+    for org, n in answered.items():
+        by_group.setdefault(groups[org], []).append((org, int(n)))
+    for g in sorted(by_group):
+        members = sorted(by_group[g])                       # [(org, number of decision questions answered)]
+        tie = rng.permutation(len(members))
+        ranked = sorted(range(len(members)), key=lambda k: (-members[k][1], tie[k]))
+        chosen.extend(members[k][0] for k in ranked[:per_group])
+    return sorted(chosen)
+
+
 def load_aasb(tb_cfg: dict, welfare_cfg: dict, root: str = ".") -> Testbed:
     """Assemble the AASB testbed from the configuration (`testbed.aasb` and `welfare`)."""
     def path(key):
@@ -140,20 +194,29 @@ def load_aasb(tb_cfg: dict, welfare_cfg: dict, root: str = ".") -> Testbed:
     missing = sorted(set(responded.loc[responded["qid"].isin(decision_map), "org"]) - set(groups))
     if missing:
         raise ValueError(f"organisations missing from {tb_cfg.get('org_groups_csv')}: {missing}")
-    prob = data.build_problem(df, groups, decision_map, sigma_map,
-                              fine_types=dict(zip(table["org"], table["fine_type"])))
+    # few-shot exemplars (TODO.md 9.4 (a)): shown in prompts, removed from the evaluation population
+    exemplar_orgs = choose_exemplars(responded, groups, decision_map, int(tb_cfg.get("exemplars_per_group", 0) or 0),
+                                     int(tb_cfg.get("exemplar_seed", 0) or 0), tb_cfg.get("exemplar_orgs") or [])
+    fine = dict(zip(table["org"], table["fine_type"]))
+    prob = data.build_problem(df[~df["org"].isin(exemplar_orgs)], groups, decision_map, sigma_map, fine_types=fine)
     prob.name = "aasb"
     prob.validate()
     questions = {int(r.qid): {"question": r.question, "background": r.background}
                  for r in df.drop_duplicates("qid").itertuples()}
+    exemplar_rows = None
+    if exemplar_orgs:
+        exemplar_rows = responded[responded["org"].isin(exemplar_orgs)].assign(
+            fine_type=lambda d: d["org"].map(fine), group=lambda d: d["org"].map(groups))
     source = AasbPromptSource(prob, responded, questions, decision_map,
                               context_mode=tb_cfg.get("context_mode", "outside"),
                               context_questions=tb_cfg.get("context_questions"),
                               profiles=read_profiles(path("org_profiles_csv")),
-                              use_rationale=tb_cfg.get("context_use_rationale", True))
+                              use_rationale=tb_cfg.get("context_use_rationale", True),
+                              exemplars=exemplar_rows,
+                              exemplar_use_rationale=tb_cfg.get("exemplar_use_rationale", True))
     ctx, ctx_qids = context_matrix(prob, responded, decision_map)
     board = data.load_board_decisions(path("board_decisions_csv"), prob.decisions)
     needs_review = int(table["needs_review"].sum()) if "needs_review" in table.columns else 0
     return Testbed(name="aasb", prob=prob, source=source, context=ctx, context_qids=ctx_qids, board=board,
                    meta={"decision_set": decision_set, "grouping": tb_cfg.get("grouping", "coarse4"),
-                         "n_orgs_needing_review": needs_review})
+                         "n_orgs_needing_review": needs_review, "exemplars": exemplar_orgs})

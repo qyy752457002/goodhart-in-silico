@@ -58,3 +58,13 @@ sensitivity:
     - {name: sigma_binary, set: {welfare.sigma_map: binary}}
     - {name: weights_by_size, set: {welfare.group_weights: size}}
     - {name: pilot_avoids_misread, set: {rq3.pilot.design: tilted, rq3.pilot.tilt_by: misset, rq3.pilot.gamma: -1.0}}
+
+amplify:
+  factors: [1, 4]
+  rhos: [0.3]
+  reps: 5
+  simulators: [noise]
+  synthetic:
+    - {name: accurate_iid, mode: iid, e: 0.1}
+    - {name: misread_g1, mode: structured, groups: [0], k: 2, e_s: 0.9, e_bg: 0.1}
+  n_boot: 50

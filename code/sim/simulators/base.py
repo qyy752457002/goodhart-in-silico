@@ -117,6 +117,53 @@ def combine(outputs: list, name: str = "ensemble", weights: np.ndarray = None,
     return SimulatorOutput(name, probs, np.concatenate(pool), meta)
 
 
+REAGGREGATIONS = ("mean", "first")
+
+
+def reaggregate(out: SimulatorOutput, p_hat: str, name: str = None) -> SimulatorOutput:
+    """The replies of a precomputed persona simulator, with p-hat formed in another way (TODO.md 9.23).
+
+    p_hat='mean'   the mean of all replies of the cell: the n_shuffles replies at `temperature` and the
+                   samples (the members);
+    p_hat='first'  the first reply alone (needs n_shuffles = 1).
+
+    The stored p-hat of a persona run is the mean of its n_shuffles replies at `temperature`, or, when the
+    model did not accept a temperature, already the mean of all replies (persona.simulate_cell). The run's
+    metadata say which (`spec.n_shuffles`, `temperature_honoured`), so both forms can be recovered
+    exactly from the stored p-hat and members, without calling the model. The members are kept as
+    they are. Used to separate the effect of reasoning from that of averaging six replies (r5_gpt
+    against r4_gpt): r5_gpt had to run at the model's default temperature and averages six replies,
+    r4_gpt keeps its one temperature-0 reply.
+    """
+    if p_hat not in REAGGREGATIONS:
+        raise ValueError(f"{out.name}: unknown p_hat {p_hat!r}; use one of {REAGGREGATIONS}")
+    spec = out.meta.get("spec") or {}
+    if "n_shuffles" not in spec or "temperature_honoured" not in out.meta:
+        raise ValueError(f"{out.name}: the run metadata do not say how p-hat was formed "
+                         "(spec.n_shuffles, temperature_honoured); re-aggregation needs a persona output "
+                         "written by `python -m sim simulate`")
+    n_first = int(spec["n_shuffles"])
+    honoured = bool(out.meta["temperature_honoured"])
+    members = out.members if out.members is not None else np.zeros((0,) + out.probs.shape)
+    n_all = n_first + len(members)
+    if p_hat == "mean":
+        probs = out.probs if not honoured else (n_first * out.probs + members.sum(0)) / n_all
+        how = f"mean of all {n_all} replies of the cell"
+    else:
+        if n_first != 1:
+            raise ValueError(f"{out.name}: p_hat='first' needs n_shuffles = 1 (the run has {n_first})")
+        if honoured:
+            probs = out.probs
+        else:   # the stored p-hat is the mean of all replies: take the members out again
+            probs = np.clip(n_all * out.probs - members.sum(0), 0.0, None)
+            probs = probs / probs.sum(1, keepdims=True)
+        how = "the first reply alone"
+    name = name or f"{out.name}_{p_hat}"
+    meta = {**{k: v for k, v in out.meta.items() if k != "id"}, "name": name, "kind": "replies",
+            "source": out.name, "p_hat": how}
+    return SimulatorOutput(name, probs, out.members, meta)
+
+
 # ----------------------------------------------------------------------------------------------
 # Persistence: a long table keyed by (org, qid), so files survive re-ordering of the cells
 # ----------------------------------------------------------------------------------------------

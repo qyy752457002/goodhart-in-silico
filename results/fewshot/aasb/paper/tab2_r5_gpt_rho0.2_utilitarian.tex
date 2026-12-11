@@ -1,0 +1,30 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+method & true welfare & regret & worst-group welfare & coverage & certificate & slack \\
+\midrule
+ED (retain all) & 0.626 & 0.040 & 0.549 & 1.000 & 0.140 & 0.485 \\
+IFRS baseline (revise all) & 0.374 & 0.292 & 0.247 & 1.000 & 0.075 & 0.299 \\
+Board's decision & 0.419 & 0.247 & 0.305 & 1.000 & 0.084 & 0.334 \\
+Oracle & \textbf{0.666} & \textbf{0.000} & 0.617 & 1.000 & 0.137 & 0.528 \\
+Simulator plug-in & 0.643 & 0.023 & 0.619 & 1.000 & 0.131 & 0.512 \\
+Pilot only & 0.637 & 0.028 & 0.599 & 1.000 & 0.143 & 0.494 \\
+Pilot + simulator plug-in & 0.652 & 0.014 & 0.619 & 1.000 & 0.138 & 0.514 \\
+Ensemble-LCB & 0.643 & 0.023 & 0.619 & 1.000 & 0.131 & 0.512 \\
+Ensemble worst case & 0.643 & 0.023 & 0.619 & 1.000 & 0.131 & 0.512 \\
+Pilot + Ensemble-LCB & 0.651 & 0.015 & 0.618 & 1.000 & 0.138 & 0.513 \\
+HedgeTune & 0.645 & 0.021 & 0.614 & 1.000 & 0.132 & 0.513 \\
+GUARD (rectify) & 0.635 & 0.031 & 0.593 & 1.000 & 0.142 & 0.493 \\
+GUARD-pess & 0.644 & 0.022 & 0.594 & 1.000 & 0.147 & 0.497 \\
+GUARD-est & 0.658 & 0.008 & \textbf{0.629} & 1.000 & 0.137 & 0.520 \\
+GUARD-cons & 0.626 & 0.040 & 0.549 & 1.000 & 0.140 & 0.485 \\
+GUARD-lambda (power-tuned) & 0.639 & 0.027 & 0.599 & 1.000 & 0.143 & 0.496 \\
+GUARD-lambda (cross-fitted) & 0.637 & 0.028 & 0.597 & 1.000 & 0.143 & 0.494 \\
+GUARD-split & 0.622 & 0.043 & 0.577 & 1.000 & 0.137 & 0.485 \\
+\bottomrule
+\end{tabular}
+\caption{Decision rules (r5\_gpt, pilot fraction 0.2, utilitarian).}
+\label{tab:methods-utilitarian}
+\end{table}

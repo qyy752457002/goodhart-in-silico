@@ -17,6 +17,7 @@ paths:
 # ---------------------------------------------------------------------------------------------
 testbed:
   name: aasb                      # aasb | opinionqa | synthetic | toy
+  amplify_factor: 1               # > 1: copy every organisation this many times (experiment `amplify`, 9.3 (a))
   aasb:
     hf_repo: qyy752457002/AASB_Climate_Dataset
     parquet_dir: data/raw/AASB_Climate_Dataset/data
@@ -29,8 +30,16 @@ testbed:
     context_mode: outside         # scenario S2 context: outside | loo | explicit  (S1.3)
     context_questions: []         # question ids for context_mode: explicit
     context_use_rationale: true   # include the extracted reasons of the context answers
+    # Few-shot personas (R4; TODO.md 9.4 (a)): exemplar organisations whose answers are shown in the
+    # prompt. They are REMOVED from the evaluation population, so leave 0 here and use configs/fewshot.yaml.
+    exemplars_per_group: 0        # 0 = none; otherwise the orgs that answered most decision questions
+    exemplar_orgs: []             # or name them explicitly
+    exemplar_seed: 0              # breaks ties between equally complete organisations
+    exemplar_use_rationale: true  # show the exemplars' extracted reasons (names redacted)
   opinionqa:                      # second testbed; see configs/opinionqa_example.yaml
     spec_file: configs/opinionqa_example.yaml
+  ces:                            # CES 2024 survey testbed (TODO.md 9.5); run with configs/ces.yaml
+    spec_file: configs/ces2024_spec.yaml
   synthetic:                      # latent-attitude generator, AASB-shaped by default
     group_sizes: [38, 27, 20, 15]
     n_dec: 18
@@ -72,6 +81,10 @@ guard:
   ens_kappa: 1.0                  # Ensemble-LCB: mean - kappa * sd
   hedgetune_log2n: []             # [] = 0, 2, ..., Q
   hedgetune_estimate: pilot_only  # pilot_only | rectified
+  ppi_scope: group                # GUARD-lambda (PPI++ power tuning): group (one weight per group) | coordinate
+  split_select_fraction: 0.5      # GUARD-split: share of each group's pilot used to select the package
+  split_rule: guard               # GUARD-split: rule run on that share: guard | ppi
+  split_lambda: tuned             # GUARD-split certificate: tuned (on the selection share) | a number in [0, 1]
 
 # ---------------------------------------------------------------------------------------------
 # Simulators (S2.1). Ids are free-form; experiments refer to them by id.
@@ -85,6 +98,10 @@ simulators:
   # S2: the persona also sees the organisation's answers to the context questions.
   r2_llama:   {kind: persona, variant: context, identity: named, model: llama31_8b, cutoff_group: early}
   r2_gpt:     {kind: persona, variant: context, identity: named, model: gpt6_luna, cutoff_group: late}
+  # R4 (revision 2026-12, TODO.md 9.4 (a)): few-shot personas; need testbed.aasb.exemplars_per_group > 0,
+  # i.e. configs/fewshot.yaml (their outputs cover the reduced population only).
+  r4_llama:   {kind: persona, variant: fewshot, identity: named, model: llama31_8b, cutoff_group: early}
+  r4_gpt:     {kind: persona, variant: fewshot, identity: named, model: gpt6_luna, cutoff_group: late}
   # Ens: several LLMs x prompt variants.
   ens_s1:     {kind: ensemble, members: [r1a_llama, r1b_llama, r1a_gpt, r1b_gpt]}
   # Fitted on observed stances: cross-fitted for RQ1/RQ2, refitted on every pilot for RQ3.
@@ -165,7 +182,8 @@ rq3:
   rhos: [0.2, 0.3, 0.4, 0.5]      # pilot fraction per group
   reps: 500                       # random pilots per fraction
   methods: [ed, ifrs, board, oracle, sim_plugin, pilot_only, pilot_sim_plugin, ens_lcb, ens_wco,
-            pilot_ens_lcb, hedgetune, guard, guard_pess, guard_est, guard_cons]
+            pilot_ens_lcb, hedgetune, guard, guard_pess, guard_est, guard_cons,
+            guard_ppi, guard_ppi_cf, guard_split]   # the last three: revision 2026-12 (TODO.md 9.2 (a), 9.3 (b))
   certificates: [betting, hoeffding_serfling, count, pooled]
   reference_method: guard         # paired Wilcoxon tests compare every method with this one
   fit_fraction: 0.5               # share of the pilot used to fit r0 / r3 (rest calibrates)
@@ -184,11 +202,26 @@ synthetic:
   reps: 20                        # pilots per simulator draw and fraction (100 per cell in total)
   n_members: 5                    # ensemble members sharing the same error mechanism
   methods: [ed, oracle, sim_plugin, pilot_only, pilot_sim_plugin, ens_lcb, pilot_ens_lcb, hedgetune,
-            guard, guard_pess, guard_est, guard_cons]
+            guard, guard_pess, guard_est, guard_cons, guard_ppi, guard_split]
   certificates: [betting, hoeffding_serfling, count, pooled]
   scenarios:
     - {name: iid, mode: iid, e: [0.1, 0.3]}
     - {name: structured, mode: structured, groups: all, k: 4, e_s: [0.0, 0.3, 0.6, 0.9], e_bg: 0.1}
+
+# ---------------------------------------------------------------------------------------------
+# Semi-synthetic amplification (revision 2026-12, TODO.md 9.3 (a)-(b)): every organisation copied k times
+# ---------------------------------------------------------------------------------------------
+amplify:
+  factors: [1, 4, 16, 64]         # investors: 15, 60, 240, 960 organisations; preparers: 38 ... 2,432
+  rhos: [0.1, 0.3]
+  reps: 100                       # pilots per factor and fraction (the same pilots for every simulator)
+  simulators: [r1a_gpt, r1a_llama]  # precomputed personas, copied with their distributions
+  synthetic:                      # drawn afresh on the amplified problem (each copy gets its own noise)
+    - {name: accurate_iid, mode: iid, e: 0.1}
+    - {name: misread_investors, mode: structured, groups: [Investors], k: 4, e_s: 0.9, e_bg: 0.1}
+  methods: [oracle, sim_plugin, pilot_only, guard, guard_pess, guard_ppi, guard_split]
+  certificates: [betting, hoeffding_serfling]   # count is O(n^2) in the pilot size; pooled is not guaranteed
+  n_boot: 200
 
 # ---------------------------------------------------------------------------------------------
 # Sensitivity analysis (S8): each variant is a set of overrides applied to this configuration.

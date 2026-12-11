@@ -57,6 +57,10 @@ class EngineSettings:
     ens_kappa: float = 1.0              # Ensemble-LCB: mean - kappa * sd
     hedgetune_log2n: tuple = ()         # candidate pressures; () means 0, 2, ..., Q
     hedgetune_estimate: str = "pilot_only"  # welfare estimate used to pick N: 'pilot_only' | 'rectified'
+    ppi_scope: str = "group"            # GUARD-lambda: one weight per group | 'coordinate' (per proposal)
+    split_select_fraction: float = 0.5  # GUARD-split: share of each group's calibration orgs used to select
+    split_rule: str = "guard"           # GUARD-split: rule run on the selection part: 'guard' | 'ppi'
+    split_lambda: str | float = "tuned"  # GUARD-split certificate: 'tuned' on the selection part, or a fixed weight
 
     def delta_per_group(self, n_groups: int) -> np.ndarray:
         return np.full(n_groups, self.delta / n_groups)

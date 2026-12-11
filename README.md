@@ -15,9 +15,13 @@ This repository contains:
 - **GUARD**, which uses a small stratified pilot of real responses twice. First it *rectifies* the
   simulator per stakeholder group and proposal before optimising. Then it *certifies* the selected
   package with a lower bound on true welfare that holds for all packages at once;
-- **all baselines and ablations** it is compared with;
+- two **variants**: GUARD-λ weights the simulator's correction with a weight tuned on the pilot,
+  and GUARD-split selects with half of each group's pilot and certifies the selected package alone
+  with the other half;
+- **all baselines and ablations** they are compared with;
 - **testbeds**: organisations' stances on Australia's climate-disclosure exposure draft (AASB ED
-  SR1), an adapter for OpinionQA survey data, and synthetic data.
+  SR1), respondents of the 2024 Cooperative Election Study (CES), an adapter for OpinionQA survey
+  data, and synthetic data.
 
 ## Repository layout
 
@@ -31,25 +35,30 @@ goodhart-in-silico/
 │   ├── certify.py            mis-set mass, uniform bounds on group welfare
 │   ├── pilot.py              stratified pilot designs
 │   ├── engine.py             precomputation and evaluation for one (problem, simulator) pair
-│   ├── guard.py              GUARD: rectify, certify, variants
+│   ├── guard.py              GUARD: rectify, certify, variants (GUARD-λ, GUARD-split)
 │   ├── baselines.py          pilot-only, plug-ins, ensemble pessimism, HedgeTune
 │   ├── methods.py            registry of decision rules and certificates
 │   ├── goodhart.py           Goodhart curves, NDH, functional-form fit
 │   ├── metrics.py, stats.py  validity metrics; bootstrap, Wilcoxon + Holm, Clopper-Pearson
-│   ├── simulators/           LLM personas, prompts, parsing, backends, cache, fitted models
-│   ├── testbeds/             aasb, opinionqa, synthetic, toy
-│   ├── experiments/          describe, simulate, rq1, rq2, rq3, synthetic, sensitivity, toy
+│   ├── simulators/           LLM personas (zero-shot, context, few-shot), prompts, parsing, backends, cache, fitted models
+│   ├── testbeds/             aasb, opinionqa (survey loader, also used for CES), ces_prepare, amplify, synthetic, toy
+│   ├── experiments/          describe, simulate, rq1, rq2, rq3, synthetic, sensitivity, amplify, toy
 │   ├── reporting/            paper tables and figures
 │   └── cli.py                command-line entry point (python -m sim)
-├── configs/                  default (scenario S1), s2, smoke test, OpinionQA template
+├── configs/                  default (scenario S1), s2, fewshot, ces (with ces2024_spec), smoke test, OpinionQA template
 ├── data/
 │   ├── org_groups.csv        organisation → stakeholder type and group
 │   ├── board_decisions.csv   the Board's final decision per proposal (diagnostic only)
 │   ├── org_profiles.csv      optional anonymous persona descriptions
-│   └── simulated/aasb/       precomputed LLM stance distributions (GPT and Llama)
+│   └── simulated/            precomputed LLM stance distributions (GPT and Llama): aasb/ and ces/
 ├── results/
 │   ├── aasb/paper/           tables and figures, scenario S1
-│   └── s2/aasb/paper/        tables and figures, scenario S2
+│   ├── aasb/revision/        within-group diagnostic, scenario S1
+│   ├── aasb/amplify/         two summary tables of the amplification experiment
+│   ├── s2/aasb/paper/        tables and figures, scenario S2
+│   ├── fewshot/aasb/         paper/ and revision/ of the run with few-shot personas
+│   └── ces/                  summary tables of the second testbed
+├── paper_checks/             scripts that connect the result files to the paper (see below)
 ├── tests/                    unit and end-to-end tests (no LLM needed)
 └── docs/IMPLEMENTATION_NOTES.md
 ```
@@ -77,9 +86,21 @@ downloads them into `data/raw/`; no Hugging Face account or token is needed.
 
 Without the dataset you can still:
 
-- run the test suite (the 5 tests that need the dataset are skipped);
+- run the test suite (the tests that need the dataset are skipped);
 - run the full pipeline on synthetic data (`configs/smoke.yaml`) and the toy example (`python -m sim toy`);
+- run the second testbed (below), which does not use it;
 - inspect the published tables and figures in `results/`.
+
+The second testbed uses the Common Content of the 2024 Cooperative Election Study (Harvard
+Dataverse, doi:10.7910/DVN/X11EP6, CC0), which is not copied into this repository either. Download
+`CCES24_Common_OUTPUT_vv_topost_final.csv` into `data/raw/ces2024/` and run
+
+```bash
+python -m sim ces-prepare -c configs/ces.yaml
+```
+
+It writes the file the testbed reads (`ces2024_prepared.csv`) and the ranking of the survey items
+behind the choice of the 18 proposals (`item_ranking.csv`).
 
 This repository contains only material derived from the dataset: the LLM-predicted stance
 distributions in `data/simulated/`, the organisation-to-group mapping in `data/org_groups.csv`, and
@@ -107,6 +128,59 @@ Scenario S2 (context personas and relational models):
 
 ```bash
 python -m sim all -c configs/s2.yaml --steps rq1 rq2 rq3 report
+```
+
+Few-shot personas. One exemplar organisation per group is shown in the prompt and leaves the
+population, which then has 96 organisations; every simulator of this run is evaluated on them:
+
+```bash
+python -m sim all -c configs/fewshot.yaml --steps describe rq1 rq2 rq3 report
+```
+
+Second testbed (CES 2024: 1,800 respondents in six groups of 300, 18 proposals; it needs the
+prepared survey file, see [Data availability](#data-availability)):
+
+```bash
+python -m sim all -c configs/ces.yaml --steps describe rq1 rq2 rq3
+```
+
+Semi-synthetic amplification (every organisation is copied k times; not part of `all`):
+
+```bash
+python -m sim amplify
+```
+
+The decision rules of `rq3` include GUARD-λ (`guard_ppi`; cross-fitted: `guard_ppi_cf`) and
+GUARD-split (`guard_split`). Their settings are `guard.ppi_scope` and `guard.split_*` in
+`configs/default.yaml`.
+
+### Checking the numbers of the paper
+
+`paper_checks/` holds the scripts that connect the result files to the paper:
+
+| Script | Purpose |
+|---|---|
+| `verify_numbers.py <repository dir>` | recomputes the numbers quoted in the text of the paper from the result files and compares them |
+| `within_group_info.py <repository dir> [--config FILE]` | within-group diagnostic → `results/<...>/revision/within_group_info.csv` |
+| `guard_lambda_tests.py <repository dir>` | paired tests with GUARD-λ as the reference rule |
+| `rectified_bound.py <repository dir>` | identity and regret bound of the rectified rule on the consultation data |
+| `pilot_size_table.py` | pilot sizes needed for a given radius of the finite-population bound |
+| `proof_checks.py code/sim` | numerical cross-checks of the derivations on synthetic data |
+| `make_tables.py`, `make_supp_tables.py`, `make_figures.py` | LaTeX tables and figures of the paper |
+
+Except for `pilot_size_table.py` and `proof_checks.py`, they read the full outputs of the pipeline,
+including the per-pilot files `runs.parquet`, which are not tracked here. Run the experiments first:
+
+```bash
+python -m sim all --set project.n_jobs=8
+python -m sim all -c configs/s2.yaml --steps rq1 rq2 rq3 report
+python -m sim all -c configs/fewshot.yaml --steps describe rq1 rq2 rq3 report
+python -m sim all -c configs/ces.yaml --steps describe rq1 rq2 rq3
+python -m sim amplify
+python paper_checks/within_group_info.py .
+python paper_checks/within_group_info.py . --config configs/fewshot.yaml
+python paper_checks/within_group_info.py . --config configs/ces.yaml
+python paper_checks/verify_numbers.py .
 ```
 
 ### Re-running the LLM simulators (optional)

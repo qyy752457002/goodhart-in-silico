@@ -1,0 +1,58 @@
+{
+  "name": "r5_gpt",
+  "n_cells": 1101,
+  "n_members": 5,
+  "classes": [
+    "agree",
+    "qualified_agree",
+    "mixed",
+    "qualified_disagree",
+    "alternative_proposal",
+    "disagree"
+  ],
+  "kind": "persona",
+  "variant": "fewshot",
+  "backend": {
+    "kind": "openai_compat",
+    "model": "gpt-6-luna",
+    "base_url": "https://api.openai.com/v1",
+    "send_temperature": true,
+    "extra_body": {
+      "reasoning_effort": "low"
+    }
+  },
+  "spec": {
+    "variant": "fewshot",
+    "identity": "named",
+    "temperature": 0.0,
+    "n_shuffles": 1,
+    "n_samples": 5,
+    "sample_temperature": 0.7,
+    "max_tokens": 3000,
+    "seed": 0,
+    "max_parse_retries": 2,
+    "json_mode": true,
+    "max_context_items": 16,
+    "prompt_version": "v1"
+  },
+  "counts": {
+    "calls": 6486,
+    "cached": 120,
+    "parse_ok": 6589,
+    "parse_repaired": 17,
+    "parse_failed": 0,
+    "fallback_uniform": 0,
+    "default_temperature": 6606,
+    "prompt_tokens": 5944920,
+    "completion_tokens": 1345458
+  },
+  "parse_failure_rate": 0.0,
+  "fallback_rate": 0.0,
+  "temperature_honoured": false,
+  "p_hat": "mean of all replies of the cell (model default temperature)",
+  "seconds": 2520.6,
+  "model_id": "gpt6_luna_low",
+  "testbed": "aasb",
+  "cutoff": "2026-05",
+  "is_mock": false
+}

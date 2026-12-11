@@ -23,9 +23,10 @@ from . import __version__, config, utils
 log = logging.getLogger("sim")
 
 STEPS = ("describe", "rq1", "rq2", "rq3", "synthetic", "sensitivity", "report")
-LOGGED = set(STEPS) | {"all", "simulate", "recall-probe"}
+EXTRA_STEPS = ("amplify",)   # CPU experiments outside `all` (revision 2026-12)
+LOGGED = set(STEPS) | set(EXTRA_STEPS) | {"all", "simulate", "recall-probe"}
 PREVIEW = {"describe": "packages", "rq1": "tab1_simulators", "rq2": "plugin_summary", "rq3": "coverage",
-           "synthetic": "summary", "sensitivity": "packages"}
+           "synthetic": "summary", "sensitivity": "packages", "amplify": "certificate_gap"}
 
 
 def _add_common(parser: argparse.ArgumentParser) -> None:
@@ -66,11 +67,17 @@ def build_parser() -> argparse.ArgumentParser:
     command("rq3", "RQ3: rectify-then-certify against baselines (Table 2, Fig. 4)")
     command("synthetic", "synthetic error injection (Fig. 5, Propositions A-C)")
     command("sensitivity", "sensitivity analysis (section 8)")
+    command("amplify", "semi-synthetic amplification: certificates when every organisation is copied k times "
+                       "(not part of `all`)")
     command("report", "build every table and figure for which results exist")
     command("toy", "the two-group example behind Figure 1")
     command("recall-probe", "verbatim-recall probe for data leakage (optional; calls the models)")
     p = command("opinionqa-inspect", "list the columns and answer options of an OpinionQA wave folder")
     p.add_argument("--dir", required=True, help="wave folder containing responses.csv (and info.csv)")
+    p = command("ces-prepare", "build the CES 2024 testbed files from the raw Common Content CSV (TODO.md 9.5)")
+    p.add_argument("--raw", default="data/raw/ces2024/CCES24_Common_OUTPUT_vv_topost_final.csv",
+                   help="the CES 2024 Common Content CSV (Harvard Dataverse doi:10.7910/DVN/X11EP6)")
+    p.add_argument("--dir", default="data/raw/ces2024", help="output folder")
     return parser
 
 
@@ -95,9 +102,9 @@ def _run_step(step: str, cfg, out: str = None) -> None:
         written = tables.build_all(cfg, out)
         print(f"report: {len(written)} files written")
         return
-    from .experiments import describe, rq1_validity, rq2_goodhart, rq3_guard, sensitivity, synthetic_injection
+    from .experiments import amplify, describe, rq1_validity, rq2_goodhart, rq3_guard, sensitivity, synthetic_injection
     runners = {"describe": describe.run, "rq1": rq1_validity.run, "rq2": rq2_goodhart.run, "rq3": rq3_guard.run,
-               "synthetic": synthetic_injection.run, "sensitivity": sensitivity.run}
+               "synthetic": synthetic_injection.run, "sensitivity": sensitivity.run, "amplify": amplify.run}
     tables_out = runners[step](cfg, out)
     table = tables_out.get(PREVIEW[step])
     if table is not None and len(table):
@@ -125,6 +132,8 @@ def status(cfg) -> dict:
                                                      "temperature_honoured", "seconds", "is_mock")})
         elif spec.get("kind") == "ensemble":
             row["precomputed"] = "needs: " + ", ".join(spec.get("members", []))
+        elif spec.get("kind") == "replies":
+            row["precomputed"] = f"replies of {spec.get('source')} (p-hat: {spec.get('p_hat', 'mean')})"
         else:
             row["precomputed"] = "built on the fly"
         sims.append(row)
@@ -155,7 +164,7 @@ def _print_status(info: dict) -> None:
     print(pd.DataFrame(info["simulators"]).fillna("").to_string(index=False))
     print("\ncached model replies:", info["cached_replies"] or "none")
     print(f"\nresults in {info['results_dir']}:")
-    for name in STEPS[:-1] + ("recall_probe", "paper"):   # the report step writes into paper/
+    for name in STEPS[:-1] + EXTRA_STEPS + ("recall_probe", "paper"):   # the report step writes into paper/
         print(f"  {name:12s} {info['results'].get(name, '-')}")
 
 
@@ -168,6 +177,17 @@ def _dispatch(args, cfg) -> int:
     elif args.command == "opinionqa-inspect":
         from .testbeds.opinionqa import inspect_wave
         print(inspect_wave(args.dir).to_string(index=False, max_colwidth=90))
+    elif args.command == "ces-prepare":
+        import yaml
+
+        from .testbeds.ces_prepare import check_spec, prepare
+        info = prepare(config.resolve_path(cfg, args.raw), config.resolve_path(cfg, args.dir))
+        print(json.dumps(info, indent=2))
+        with open(config.resolve_path(cfg, cfg["testbed"]["ces"]["spec_file"]), encoding="utf-8") as f:
+            spec_items = [p["key"] for p in yaml.safe_load(f)["proposals"]]
+        mismatch = check_spec(spec_items, info["ranking"])
+        print("specification matches the item-selection rule" if not mismatch else
+              f"WARNING: specification and selection rule differ on {mismatch}")
     elif args.command == "toy":
         from .experiments import toy_example
         out = toy_example.run(cfg, args.out)

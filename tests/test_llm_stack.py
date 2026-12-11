@@ -168,7 +168,7 @@ class _FakeLLM(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         type(self).requests.append({"path": self.path, "body": body, "auth": self.headers.get("Authorization")})
         status = type(self).plan.pop(0) if type(self).plan else 200
-        if status != 200:
+        if status not in (200, "truncate"):
             payload = {"error": {"message": "unsupported parameter: temperature"}}
         elif self.path.endswith("/api/chat"):
             payload = {"message": {"role": "assistant", "content": '{"agree": 1.0}'},
@@ -177,6 +177,14 @@ class _FakeLLM(BaseHTTPRequestHandler):
             payload = {"choices": [{"message": {"role": "assistant", "content": '{"agree": 1.0}'}}],
                        "usage": {"prompt_tokens": 11, "completion_tokens": 5}}
         data = json.dumps(payload).encode()
+        if status == "truncate":       # a 200 whose body is cut off mid-way (http.client.IncompleteRead)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data) + 100))
+            self.end_headers()
+            self.wfile.write(data[:10])
+            self.close_connection = True
+            return
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
@@ -256,6 +264,20 @@ def test_retries_then_success_and_hard_failure(fake_server):
         backends.post_json(url + "/v1/chat/completions", {"x": 1}, max_retries=2, sleep=waits.append)
     with pytest.raises(backends.BackendError):
         backends.post_json("http://127.0.0.1:9/none", {"x": 1}, max_retries=1, timeout=0.5, sleep=waits.append)
+
+
+def test_truncated_reply_is_retried(fake_server):
+    """Regression (CES run of 2026-12-04): a reply cut off mid-body raised http.client.IncompleteRead,
+    which was not retried and stopped the whole run."""
+    url, fake = fake_server
+    waits = []
+    fake.plan = ["truncate", "truncate"]
+    out = backends.post_json(url + "/v1/chat/completions", {"x": 1}, max_retries=3, sleep=waits.append)
+    assert out["choices"][0]["message"]["content"] == '{"agree": 1.0}'
+    assert len(waits) == 2 and len(fake.requests) == 3
+    fake.plan = ["truncate"] * 3
+    with pytest.raises(backends.BackendError, match="IncompleteRead"):
+        backends.post_json(url + "/v1/chat/completions", {"x": 1}, max_retries=2, sleep=waits.append)
 
 
 def test_make_backend():

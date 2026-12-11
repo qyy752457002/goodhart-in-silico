@@ -1,0 +1,61 @@
+simulator,objective,rho,method,value,series
+r5_gpt_first,utilitarian,0.2,guard,0.6349845625940763,true welfare
+r5_gpt_first,utilitarian,0.3,guard,0.6431759776442364,true welfare
+r5_gpt_first,utilitarian,0.4,guard,0.6483915485763757,true welfare
+r5_gpt_first,utilitarian,0.5,guard,0.6529308258420489,true welfare
+r5_gpt_first,utilitarian,0.2,pilot_only,0.6374918628924101,true welfare
+r5_gpt_first,utilitarian,0.3,pilot_only,0.6460363320021791,true welfare
+r5_gpt_first,utilitarian,0.4,pilot_only,0.6506623661438278,true welfare
+r5_gpt_first,utilitarian,0.5,pilot_only,0.6546696122672049,true welfare
+r5_gpt_first,utilitarian,0.2,sim_plugin,0.6593663116156242,true welfare
+r5_gpt_first,utilitarian,0.3,sim_plugin,0.6593663116156242,true welfare
+r5_gpt_first,utilitarian,0.4,sim_plugin,0.6593663116156242,true welfare
+r5_gpt_first,utilitarian,0.5,sim_plugin,0.6593663116156242,true welfare
+r5_gpt_first,utilitarian,0.2,pilot_sim_plugin,0.6541383424451583,true welfare
+r5_gpt_first,utilitarian,0.3,pilot_sim_plugin,0.6536437329030576,true welfare
+r5_gpt_first,utilitarian,0.4,pilot_sim_plugin,0.6535377512328399,true welfare
+r5_gpt_first,utilitarian,0.5,pilot_sim_plugin,0.6553306982103071,true welfare
+r5_gpt_first,utilitarian,0.2,guard,0.1421672199711975,certificate
+r5_gpt_first,utilitarian,0.3,guard,0.212395263812113,certificate
+r5_gpt_first,utilitarian,0.4,guard,0.2866880557994008,certificate
+r5_gpt_first,utilitarian,0.5,guard,0.350135783486641,certificate
+r5_gpt_first,nash,0.2,guard,0.6358275784849149,true welfare
+r5_gpt_first,nash,0.3,guard,0.6431972758966417,true welfare
+r5_gpt_first,nash,0.4,guard,0.6481627658024011,true welfare
+r5_gpt_first,nash,0.5,guard,0.6522006207687282,true welfare
+r5_gpt_first,nash,0.2,pilot_only,0.637933324952605,true welfare
+r5_gpt_first,nash,0.3,pilot_only,0.6461615365705059,true welfare
+r5_gpt_first,nash,0.4,pilot_only,0.6502701950732397,true welfare
+r5_gpt_first,nash,0.5,pilot_only,0.6538847822847613,true welfare
+r5_gpt_first,nash,0.2,sim_plugin,0.6587944290899851,true welfare
+r5_gpt_first,nash,0.3,sim_plugin,0.6587944290899851,true welfare
+r5_gpt_first,nash,0.4,sim_plugin,0.6587944290899851,true welfare
+r5_gpt_first,nash,0.5,sim_plugin,0.6587944290899851,true welfare
+r5_gpt_first,nash,0.2,pilot_sim_plugin,0.6542826925856354,true welfare
+r5_gpt_first,nash,0.3,pilot_sim_plugin,0.6536409953959614,true welfare
+r5_gpt_first,nash,0.4,pilot_sim_plugin,0.6534882166478599,true welfare
+r5_gpt_first,nash,0.5,pilot_sim_plugin,0.6551862392566634,true welfare
+r5_gpt_first,nash,0.2,guard,0.1413178984879837,certificate
+r5_gpt_first,nash,0.3,guard,0.2113310387616526,certificate
+r5_gpt_first,nash,0.4,guard,0.2850199324413263,certificate
+r5_gpt_first,nash,0.5,guard,0.3488928175022688,certificate
+r5_gpt_first,maxmin,0.2,guard,0.5980633542966816,true welfare
+r5_gpt_first,maxmin,0.3,guard,0.6117732983596514,true welfare
+r5_gpt_first,maxmin,0.4,guard,0.6175402548104832,true welfare
+r5_gpt_first,maxmin,0.5,guard,0.6210779822456902,true welfare
+r5_gpt_first,maxmin,0.2,pilot_only,0.5959843171950726,true welfare
+r5_gpt_first,maxmin,0.3,pilot_only,0.6095475890254365,true welfare
+r5_gpt_first,maxmin,0.4,pilot_only,0.6160125351128501,true welfare
+r5_gpt_first,maxmin,0.5,pilot_only,0.620064952069611,true welfare
+r5_gpt_first,maxmin,0.2,sim_plugin,0.6246858518340568,true welfare
+r5_gpt_first,maxmin,0.3,sim_plugin,0.6246858518340568,true welfare
+r5_gpt_first,maxmin,0.4,sim_plugin,0.6246858518340568,true welfare
+r5_gpt_first,maxmin,0.5,sim_plugin,0.6246858518340568,true welfare
+r5_gpt_first,maxmin,0.2,pilot_sim_plugin,0.6119238205772679,true welfare
+r5_gpt_first,maxmin,0.3,pilot_sim_plugin,0.6172859656899259,true welfare
+r5_gpt_first,maxmin,0.4,pilot_sim_plugin,0.6187280978008394,true welfare
+r5_gpt_first,maxmin,0.5,pilot_sim_plugin,0.6201826503888859,true welfare
+r5_gpt_first,maxmin,0.2,guard,0.1261728857235189,certificate
+r5_gpt_first,maxmin,0.3,guard,0.1923225224772429,certificate
+r5_gpt_first,maxmin,0.4,guard,0.2552829648195011,certificate
+r5_gpt_first,maxmin,0.5,guard,0.324526107446934,certificate

@@ -8,7 +8,7 @@ from sim import metrics
 from sim.data import STANCE_INDEX, STANCES
 from sim.simulators import fitted, registry
 from sim.simulators import synthetic as synth
-from sim.simulators.base import SimulatorOutput, combine, from_frame, load_output, save_output, to_frame
+from sim.simulators.base import SimulatorOutput, combine, from_frame, load_output, reaggregate, save_output, to_frame
 from sim.testbeds.synthetic import make_synthetic_problem
 
 K = len(STANCES)
@@ -283,3 +283,45 @@ def test_registry_resolves_every_kind(tmp_path, small_problem):
     r3 = registry.resolve("r3", *args, cv_folds=3, seed=0)
     assert r3.meta["cross_fitted"] and r3.name == "r3"
     assert registry.resolve("uni", *args).name == "uni"
+
+
+def test_reaggregate_replies(tmp_path, small_problem):
+    """kind 'replies' (TODO.md 9.23): p-hat as the mean of all replies or as the first reply, recovered
+    exactly from a stored persona run, whether or not the model honoured the temperature."""
+    prob = small_problem
+    rng = np.random.default_rng(5)
+    first = rng.dirichlet(np.ones(K), prob.n_cells)
+    members = rng.dirichlet(np.ones(K), (5, prob.n_cells))
+    mean6 = (first + members.sum(0)) / 6
+    spec = {"n_shuffles": 1, "n_samples": 5}
+    at_temp = SimulatorOutput("p0", first, members, {"spec": spec, "temperature_honoured": True})
+    default_temp = SimulatorOutput("p1", mean6, members, {"spec": spec, "temperature_honoured": False})
+    for out in (at_temp, default_temp):
+        np.testing.assert_allclose(reaggregate(out, "mean").probs, mean6, atol=1e-12)
+        np.testing.assert_allclose(reaggregate(out, "first").probs, first, atol=1e-12)
+        np.testing.assert_allclose(reaggregate(out, "mean").members, out.members, atol=1e-12)
+    assert reaggregate(at_temp, "first", name="x").meta["source"] == "p0"
+    with pytest.raises(ValueError, match="unknown p_hat"):
+        reaggregate(at_temp, "median")
+    with pytest.raises(ValueError, match="metadata"):
+        reaggregate(SimulatorOutput("bare", first, members), "mean")
+    with pytest.raises(ValueError, match="n_shuffles = 1"):
+        reaggregate(SimulatorOutput("two", first, members, {"spec": {"n_shuffles": 2}, "temperature_honoured": True}),
+                    "first")
+    # through the registry, from a stored run (metadata travel with the parquet file)
+    cfg = {"run": {"kind": "persona", "model": "m", "variant": "fewshot"},
+           "run_mean": {"kind": "replies", "source": "run", "p_hat": "mean"},
+           "run_first": {"kind": "replies", "source": "run", "p_hat": "first"},
+           "orphan": {"kind": "replies", "source": "missing_run"},
+           "no_source": {"kind": "replies"},
+           "missing_run": {"kind": "persona", "model": "m"}}
+    args = (cfg, prob, str(tmp_path), "synthetic")
+    save_output(default_temp, prob, registry.simulated_path(str(tmp_path), "synthetic", "run"))
+    got = registry.load_static("run_mean", *args)
+    np.testing.assert_allclose(got.probs, mean6, atol=1e-12)
+    assert got.name == "run_mean" and got.meta["id"] == "run_mean" and got.meta["model"] == "m"
+    np.testing.assert_allclose(registry.load_static("run_first", *args).probs, first, atol=1e-9)
+    with pytest.raises(registry.MissingSimulatorOutput):
+        registry.load_static("orphan", *args)
+    with pytest.raises(ValueError, match="needs `source"):
+        registry.load_static("no_source", *args)

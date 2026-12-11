@@ -39,7 +39,8 @@ from . import common
 
 log = logging.getLogger(__name__)
 
-GUARANTEED = {"betting": True, "hoeffding_serfling": True, "count": True, "pooled": False, "ens": False}
+GUARANTEED = {"betting": True, "hoeffding_serfling": True, "count": True, "pooled": False, "ens": False,
+              "split": True}
 MEAN_COLUMNS = ("true_min_group", "n_revised", "overestimate", "illusory_fairness", "hamming_to_oracle",
                 "hamming_to_board", "worst_is_most_overestimated", "hedgetune_log2n")
 

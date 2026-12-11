@@ -1,0 +1,27 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+method & true welfare & regret & worst-group welfare & coverage & certificate & slack \\
+\midrule
+ED (retain all) & 0.549 & 0.100 & 0.549 & 1.000 & 0.102 & 0.448 \\
+IFRS baseline (revise all) & 0.247 & 0.403 & 0.247 & 1.000 & 0.045 & 0.202 \\
+Board's decision & 0.305 & 0.345 & 0.305 & 1.000 & 0.055 & 0.250 \\
+Oracle & \textbf{0.650} & \textbf{0.000} & \textbf{0.650} & 1.000 & 0.115 & 0.535 \\
+Simulator plug-in & 0.554 & 0.095 & 0.554 & 1.000 & 0.107 & 0.448 \\
+Pilot only & 0.596 & 0.054 & 0.596 & 1.000 & 0.129 & 0.467 \\
+Pilot + simulator plug-in & 0.571 & 0.079 & 0.571 & 1.000 & 0.112 & 0.459 \\
+HedgeTune & 0.554 & 0.096 & 0.554 & 1.000 & 0.109 & 0.446 \\
+GUARD (rectify) & 0.585 & 0.064 & 0.585 & 1.000 & 0.121 & 0.465 \\
+GUARD-pess & 0.594 & 0.056 & 0.594 & 1.000 & 0.133 & 0.461 \\
+GUARD-est & 0.545 & 0.104 & 0.545 & 1.000 & 0.105 & 0.440 \\
+GUARD-cons & 0.549 & 0.100 & 0.549 & 1.000 & 0.102 & 0.448 \\
+GUARD-lambda (power-tuned) & 0.593 & 0.057 & 0.593 & 1.000 & 0.125 & 0.468 \\
+GUARD-lambda (cross-fitted) & 0.593 & 0.057 & 0.593 & 1.000 & 0.125 & 0.468 \\
+GUARD-split & 0.564 & 0.086 & 0.564 & 1.000 & 0.113 & 0.450 \\
+\bottomrule
+\end{tabular}
+\caption{Decision rules (r0\_prior, pilot fraction 0.2, maxmin).}
+\label{tab:methods-maxmin}
+\end{table}

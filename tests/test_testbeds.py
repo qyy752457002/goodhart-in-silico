@@ -192,6 +192,69 @@ def test_survey_spec_errors(tmp_path):
         opinionqa.load_opinionqa(bad_stance, root=str(tmp_path))
 
 
+def test_survey_prompts_and_default_prompts(tmp_path):
+    """Survey sources replace the two consultation-specific texts; other sources keep them verbatim
+    (the AASB prompts, and so the cache keys of every reply collected so far, must not change)."""
+    _write_wave(str(tmp_path / "wave"))
+    spec = {**SURVEY_SPEC, "name": "ces", "consultation": "A test survey.", "group_label": "party"}
+    tb = opinionqa.load_opinionqa(spec, root=str(tmp_path))
+    assert tb.name == "ces" and tb.prob.name == "ces"
+    src = tb.source
+    assert "party: " in src.persona(0, "anonymous")
+    msgs = prompts.build_messages(src, 0, 1, "named", src.options(1))
+    assert msgs[0]["content"] == opinionqa.SURVEY_SYSTEM_PROMPT
+    assert opinionqa.SURVEY_ANSWER_INTRO in msgs[1]["content"] and "A test survey." in msgs[1]["content"]
+    assert "written submission" not in msgs[1]["content"]
+    generic = make_synthetic_problem(seed=0)
+    from sim.testbeds.common import ProblemPromptSource
+    plain = ProblemPromptSource(generic)
+    msgs = prompts.build_messages(plain, 0, int(generic.cell_q[0]), "named", prompts.stance_options())
+    assert msgs[0]["content"] == prompts.SYSTEM_PROMPT
+    assert ("This respondent did answer this question in its written submission. Estimate the probability that "
+            "its answer falls into each of the following categories:\n") in msgs[1]["content"]
+
+
+def test_ces_prepare_and_spec(tmp_path, root_dir):
+    """The CES preparation step on a small synthetic raw file, and the shipped specification."""
+    import yaml
+
+    from sim.testbeds import ces_prepare as cp
+    rng = np.random.default_rng(0)
+    n = 400
+    raw = pd.DataFrame({"caseid": np.arange(1, n + 1), "birthyr": rng.integers(1940, 2005, n),
+                        "race": rng.choice([1, 2, 3, 4], n), "hispanic": rng.choice([1, 2], n),
+                        "pid3": rng.choice([1, 2, 3, 4, 5], n)})
+    for var, labels in cp.PERSONA.values():
+        raw[var] = rng.choice(list(labels) + [97], n)
+    for j, item in enumerate(cp.ITEMS):
+        # support depends on party, so that items differ in their spread across groups
+        p = np.clip(0.2 + 0.02 * j * (raw["pid3"] == 1) + 0.3 * (raw["pid3"] == 2), 0.05, 0.95)
+        raw[item] = np.where(rng.random(n) < p, 1, 2).astype(float)
+        raw.loc[rng.random(n) < 0.02, item] = np.nan
+    raw_csv = str(tmp_path / "raw.csv")
+    raw.to_csv(raw_csv, index=False)
+    info = cp.prepare(raw_csv, str(tmp_path / "out"))
+    prepared = pd.read_csv(info["prepared"], dtype=str, keep_default_na=False)
+    assert len(prepared) == int(raw["pid3"].isin([1, 2, 3]).sum())
+    assert prepared["group"].nunique() == 6 and set(prepared["CC24_321a"]) <= {"Support", "Oppose", ""}
+    white = raw.set_index(raw["caseid"].astype(str)).loc[prepared["caseid"]]
+    expect_white = ((white["race"] == 1) & (white["hispanic"] == 2)).to_numpy()
+    assert (prepared["group"].str.endswith("white non-Hispanic").to_numpy() == expect_white).all()
+    assert (prepared["family income"][white["faminc_new"].to_numpy() == 97] == "").all()   # unlabelled code
+    assert len(info["selected_items"]) <= cp.N_ITEMS
+    # the shipped specification: 18 items with a known column and text, six groups, binary stances
+    with open(os.path.join(root_dir, "configs", "ces2024_spec.yaml"), encoding="utf-8") as f:
+        spec = yaml.safe_load(f)
+    assert len(spec["proposals"]) == cp.N_ITEMS and len(spec["groups"]) == 6
+    for p in spec["proposals"]:
+        assert p["key"] in cp.ITEMS and p["text"].endswith(cp.ITEMS[p["key"]][1])
+        assert p["support"] == {"Support": "agree", "Oppose": "disagree"}
+    assert set(spec["persona_columns"]) == set(cp.PERSONA_ORDER)
+    cfg = config.load_config(os.path.join(root_dir, "configs", "ces.yaml"))
+    assert cfg["testbed"]["name"] == "ces" and cfg["simulators"]["r1a_gpt"]["n_samples"] == 0
+    assert cfg["simulators"]["r1a_gpt"]["model"] == "gpt6_luna"       # partial override keeps the rest
+
+
 def test_example_spec_is_a_valid_template(root_dir):
     import yaml
     with open(os.path.join(root_dir, "configs", "opinionqa_example.yaml"), encoding="utf-8") as f:

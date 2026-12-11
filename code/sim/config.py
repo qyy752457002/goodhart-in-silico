@@ -12,7 +12,7 @@ import os
 import yaml
 
 FREE_SECTIONS = ("simulators", "llm.models", "synthetic.scenarios", "sensitivity.variants",
-                 "testbed.opinionqa", "rq1.contrasts")
+                 "testbed.opinionqa", "testbed.ces", "rq1.contrasts")
 
 
 class Config(dict):

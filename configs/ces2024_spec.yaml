@@ -1,0 +1,88 @@
+# CES 2024 survey testbed: data specification (revision 2026-12, TODO.md 9.5), read by the generic survey
+# loader (code/sim/testbeds/opinionqa.py). Build the input file first:
+#
+#   python -m sim ces-prepare          # data/raw/ces2024/ces2024_prepared.csv and item_ranking.csv
+#
+# Source: Cooperative Election Study Common Content 2024 (Harvard Dataverse, doi:10.7910/DVN/X11EP6, CC0).
+# Groups: party identification (Democrat / Republican / Independent) x race (white non-Hispanic / other).
+# Proposals: the 18 support/oppose items picked by the rule in code/sim/testbeds/ces_prepare.py (drop
+# near-unanimous items, keep the 18 with the largest range of support across the six groups);
+# `ces-prepare` checks that this list still matches the rule. Support = adopt (sigma 1), oppose = 0.
+# Respondents: a random 300 per group (seed 0), from those who answered at least one of the 18 items.
+
+name: ces
+responses_csv: data/raw/ces2024/ces2024_prepared.csv
+respondent_id: caseid
+consultation: "A national survey of adults in the United States (Cooperative Election Study, 2024)."
+
+group_column: group
+group_label: party and race or ethnicity
+groups:
+  "Democrat, white non-Hispanic": "Democrat, white non-Hispanic"
+  "Democrat, other race or ethnicity": "Democrat, other race or ethnicity"
+  "Republican, white non-Hispanic": "Republican, white non-Hispanic"
+  "Republican, other race or ethnicity": "Republican, other race or ethnicity"
+  "Independent, white non-Hispanic": "Independent, white non-Hispanic"
+  "Independent, other race or ethnicity": "Independent, other race or ethnicity"
+
+persona_columns: [age, gender, race or ethnicity, education, state, type of place, family income, marital status,
+                  employment, religion, importance of religion, party identification, political viewpoint]
+
+max_per_group: 300
+seed: 0
+
+proposals:
+  - key: CC24_321a
+    text: "On the issue of gun regulation, do you support or oppose a proposal that would do the following? Ban assault rifles."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_321b
+    text: "On the issue of gun regulation, do you support or oppose a proposal that would do the following? Make it easier for people to obtain a concealed-carry permit."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_323a
+    text: "What do you think the U.S. government should do about immigration? Do you support or oppose each of the following? Grant legal status to all illegal immigrants who have held jobs and paid taxes for at least 3 years, and not been convicted of any felony crimes."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_323c
+    text: "What do you think the U.S. government should do about immigration? Do you support or oppose each of the following? Build a wall between the U.S. and Mexico."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_323d
+    text: "What do you think the U.S. government should do about immigration? Do you support or oppose each of the following? Provide permanent resident status to children of immigrants who were brought to the United States by their parents (also known as Dreamers). Provide these immigrants a pathway to citizenship if they meet the citizenship requirements and have committed no crimes."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_323f
+    text: "Do you support or oppose each of the following proposals? Forgive up to $20,000 of student loan debt for each person."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_324a
+    text: "On the topic of abortion, do you support or oppose each of the following proposals? Always allow a woman the right to obtain an abortion as a matter of choice."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_324d
+    text: "On the topic of abortion, do you support or oppose each of the following proposals? Expand access to abortion, including making it more affordable, broadening the types of providers who can offer care, and protecting access to abortion clinics."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_326a
+    text: "Do you support or oppose each of the following proposals? Give the Environmental Protection Agency power to regulate carbon dioxide emissions."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_326b
+    text: "Do you support or oppose each of the following proposals? Require that at least 20 percent of electricity be generated with renewable sources such as wind, solar, or hydroelectric power."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_326c
+    text: "Do you support or oppose each of the following proposals? Strengthen the Environmental Protection Agency enforcement of the Clean Air Act and Clean Water Act even if it costs U.S. jobs."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_326d
+    text: "Do you support or oppose each of the following proposals? Increase fossil fuel production in the U.S."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_326e
+    text: "Do you support or oppose each of the following proposals? Halt new oil and gas leases on federal lands."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_328d
+    text: "Do you support or oppose each of the following proposals? Repeal the Affordable Care Act."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_340c
+    text: "Do you support or oppose each of the following bills before Congress? Require that all federal agencies recognize same-sex marriages and interracial marriages."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_340f
+    text: "Do you support or oppose each of the following bills before Congress? Deny access to asylum for immigrants who cross the US-Mexico border illegally."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_341a
+    text: "Do you support or oppose each of the following proposals? Extend the tax cuts enacted in 2017, which reduced individual and corporate income tax rates and limited deductions on mortgage interest and state and local taxes."
+    support: {Support: agree, Oppose: disagree}
+  - key: CC24_341b
+    text: "Do you support or oppose each of the following proposals? Raise the corporate income tax rate from 21 percent to 28 percent."
+    support: {Support: agree, Oppose: disagree}

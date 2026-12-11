@@ -19,19 +19,31 @@ log = logging.getLogger(__name__)
 
 
 def load_testbed(cfg) -> Testbed:
-    """The testbed named in `testbed.name`."""
+    """The testbed named in `testbed.name`, with every organisation copied `testbed.amplify_factor`
+    times when that is above 1 (semi-synthetic amplification, `testbeds/amplify.py`)."""
+    tb = _load_testbed(cfg)
+    factor = int(cfg["testbed"].get("amplify_factor", 1) or 1)
+    if factor > 1:
+        from ..testbeds.amplify import amplify_testbed
+        tb = amplify_testbed(tb, factor)
+    return tb
+
+
+def _load_testbed(cfg) -> Testbed:
     name = cfg["testbed"]["name"]
     welfare_cfg = cfg["welfare"]
     sigma_map = make_sigma_map(welfare_cfg.get("sigma_map", "graded"), welfare_cfg.get("qualified_weight", 0.75))
     if name == "aasb":
         from ..testbeds.aasb import load_aasb
         return load_aasb(cfg["testbed"]["aasb"], welfare_cfg, cfg["_root"])
-    if name == "opinionqa":
+    if name in ("opinionqa", "ces"):
+        # survey testbeds share one loader, driven by a specification file (ces: TODO.md 9.5)
         from ..testbeds.opinionqa import load_opinionqa
-        spec = dict(cfg["testbed"]["opinionqa"])
+        spec = dict(cfg["testbed"][name])
         if spec.get("spec_file"):
             with open(config_mod.resolve_path(cfg, spec["spec_file"]), encoding="utf-8") as f:
                 spec = {**yaml.safe_load(f), **{k: v for k, v in spec.items() if k != "spec_file"}}
+        spec["name"] = name
         return load_opinionqa(spec, sigma_map, cfg["_root"])
     if name == "synthetic":
         from ..testbeds.synthetic import make_synthetic_problem
@@ -41,7 +53,7 @@ def load_testbed(cfg) -> Testbed:
         from ..testbeds.toy import toy_problem
         prob = toy_problem(int(cfg["testbed"]["toy"].get("n_per_group", 4)))
         return Testbed(name="toy", prob=prob, source=ProblemPromptSource(prob))
-    raise ValueError(f"unknown testbed {name!r} (use 'aasb', 'opinionqa', 'synthetic' or 'toy')")
+    raise ValueError(f"unknown testbed {name!r} (use 'aasb', 'opinionqa', 'ces', 'synthetic' or 'toy')")
 
 
 def engine_settings(cfg, **overrides) -> EngineSettings:

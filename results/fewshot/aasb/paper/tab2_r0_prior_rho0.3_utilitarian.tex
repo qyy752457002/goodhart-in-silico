@@ -1,0 +1,27 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+method & true welfare & regret & worst-group welfare & coverage & certificate & slack \\
+\midrule
+ED (retain all) & 0.626 & 0.040 & 0.549 & 1.000 & 0.208 & 0.418 \\
+IFRS baseline (revise all) & 0.374 & 0.292 & 0.247 & 1.000 & 0.112 & 0.262 \\
+Board's decision & 0.419 & 0.247 & 0.305 & 1.000 & 0.125 & 0.294 \\
+Oracle & \textbf{0.666} & \textbf{0.000} & \textbf{0.617} & 1.000 & 0.208 & 0.458 \\
+Simulator plug-in & 0.645 & 0.021 & 0.601 & 1.000 & 0.211 & 0.434 \\
+Pilot only & 0.646 & 0.020 & 0.610 & 1.000 & 0.213 & 0.433 \\
+Pilot + simulator plug-in & 0.651 & 0.014 & 0.611 & 1.000 & 0.215 & 0.437 \\
+HedgeTune & 0.646 & 0.019 & 0.603 & 1.000 & 0.211 & 0.435 \\
+GUARD (rectify) & 0.635 & 0.030 & 0.597 & 1.000 & 0.206 & 0.429 \\
+GUARD-pess & 0.638 & 0.028 & 0.585 & 1.000 & 0.226 & 0.411 \\
+GUARD-est & 0.643 & 0.023 & 0.597 & 1.000 & 0.214 & 0.428 \\
+GUARD-cons & 0.626 & 0.040 & 0.549 & 1.000 & 0.208 & 0.418 \\
+GUARD-lambda (power-tuned) & 0.644 & 0.022 & 0.607 & 1.000 & 0.210 & 0.433 \\
+GUARD-lambda (cross-fitted) & 0.644 & 0.022 & 0.607 & 1.000 & 0.210 & 0.433 \\
+GUARD-split & 0.622 & 0.044 & 0.577 & 1.000 & 0.199 & 0.422 \\
+\bottomrule
+\end{tabular}
+\caption{Decision rules (r0\_prior, pilot fraction 0.3, utilitarian).}
+\label{tab:methods-utilitarian}
+\end{table}

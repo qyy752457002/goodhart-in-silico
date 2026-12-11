@@ -1,0 +1,61 @@
+simulator,objective,rho,method,value,series
+r4_gpt_mean6,utilitarian,0.2,guard,0.6365309228316554,true welfare
+r4_gpt_mean6,utilitarian,0.3,guard,0.6452414347903123,true welfare
+r4_gpt_mean6,utilitarian,0.4,guard,0.6506190737606423,true welfare
+r4_gpt_mean6,utilitarian,0.5,guard,0.6549869853661137,true welfare
+r4_gpt_mean6,utilitarian,0.2,pilot_only,0.6374918628924101,true welfare
+r4_gpt_mean6,utilitarian,0.3,pilot_only,0.6460363320021791,true welfare
+r4_gpt_mean6,utilitarian,0.4,pilot_only,0.6506623661438278,true welfare
+r4_gpt_mean6,utilitarian,0.5,pilot_only,0.6546696122672049,true welfare
+r4_gpt_mean6,utilitarian,0.2,sim_plugin,0.6565114050496993,true welfare
+r4_gpt_mean6,utilitarian,0.3,sim_plugin,0.6565114050496993,true welfare
+r4_gpt_mean6,utilitarian,0.4,sim_plugin,0.6565114050496993,true welfare
+r4_gpt_mean6,utilitarian,0.5,sim_plugin,0.6565114050496993,true welfare
+r4_gpt_mean6,utilitarian,0.2,pilot_sim_plugin,0.6527260712931215,true welfare
+r4_gpt_mean6,utilitarian,0.3,pilot_sim_plugin,0.6538275846537159,true welfare
+r4_gpt_mean6,utilitarian,0.4,pilot_sim_plugin,0.6559917687509501,true welfare
+r4_gpt_mean6,utilitarian,0.5,pilot_sim_plugin,0.6569831872763935,true welfare
+r4_gpt_mean6,utilitarian,0.2,guard,0.1418656679753997,certificate
+r4_gpt_mean6,utilitarian,0.3,guard,0.2095696765862602,certificate
+r4_gpt_mean6,utilitarian,0.4,guard,0.2826995864474627,certificate
+r4_gpt_mean6,utilitarian,0.5,guard,0.3453601491383559,certificate
+r4_gpt_mean6,nash,0.2,guard,0.6367745327314035,true welfare
+r4_gpt_mean6,nash,0.3,guard,0.6451947968411207,true welfare
+r4_gpt_mean6,nash,0.4,guard,0.6501926437936274,true welfare
+r4_gpt_mean6,nash,0.5,guard,0.6543483474511613,true welfare
+r4_gpt_mean6,nash,0.2,pilot_only,0.637933324952605,true welfare
+r4_gpt_mean6,nash,0.3,pilot_only,0.6461615365705059,true welfare
+r4_gpt_mean6,nash,0.4,pilot_only,0.6502701950732397,true welfare
+r4_gpt_mean6,nash,0.5,pilot_only,0.6538847822847613,true welfare
+r4_gpt_mean6,nash,0.2,sim_plugin,0.65636097904971,true welfare
+r4_gpt_mean6,nash,0.3,sim_plugin,0.65636097904971,true welfare
+r4_gpt_mean6,nash,0.4,sim_plugin,0.65636097904971,true welfare
+r4_gpt_mean6,nash,0.5,sim_plugin,0.65636097904971,true welfare
+r4_gpt_mean6,nash,0.2,pilot_sim_plugin,0.6529765954067779,true welfare
+r4_gpt_mean6,nash,0.3,pilot_sim_plugin,0.6541083183104509,true welfare
+r4_gpt_mean6,nash,0.4,pilot_sim_plugin,0.6558324926829835,true welfare
+r4_gpt_mean6,nash,0.5,pilot_sim_plugin,0.6569570907408313,true welfare
+r4_gpt_mean6,nash,0.2,guard,0.1409409079705774,certificate
+r4_gpt_mean6,nash,0.3,guard,0.20857365657393,certificate
+r4_gpt_mean6,nash,0.4,guard,0.2811552751279516,certificate
+r4_gpt_mean6,nash,0.5,guard,0.3443517480758091,certificate
+r4_gpt_mean6,maxmin,0.2,guard,0.5972938717973718,true welfare
+r4_gpt_mean6,maxmin,0.3,guard,0.611058880737013,true welfare
+r4_gpt_mean6,maxmin,0.4,guard,0.6170921651061565,true welfare
+r4_gpt_mean6,maxmin,0.5,guard,0.6202295675924008,true welfare
+r4_gpt_mean6,maxmin,0.2,pilot_only,0.5959843171950726,true welfare
+r4_gpt_mean6,maxmin,0.3,pilot_only,0.6095475890254365,true welfare
+r4_gpt_mean6,maxmin,0.4,pilot_only,0.6160125351128501,true welfare
+r4_gpt_mean6,maxmin,0.5,pilot_only,0.620064952069611,true welfare
+r4_gpt_mean6,maxmin,0.2,sim_plugin,0.566903807514295,true welfare
+r4_gpt_mean6,maxmin,0.3,sim_plugin,0.566903807514295,true welfare
+r4_gpt_mean6,maxmin,0.4,sim_plugin,0.566903807514295,true welfare
+r4_gpt_mean6,maxmin,0.5,sim_plugin,0.566903807514295,true welfare
+r4_gpt_mean6,maxmin,0.2,pilot_sim_plugin,0.5894595588537358,true welfare
+r4_gpt_mean6,maxmin,0.3,pilot_sim_plugin,0.6034036144086511,true welfare
+r4_gpt_mean6,maxmin,0.4,pilot_sim_plugin,0.6114786790738247,true welfare
+r4_gpt_mean6,maxmin,0.5,pilot_sim_plugin,0.6198675020429523,true welfare
+r4_gpt_mean6,maxmin,0.2,guard,0.1266456847724542,certificate
+r4_gpt_mean6,maxmin,0.3,guard,0.1912567667716762,certificate
+r4_gpt_mean6,maxmin,0.4,guard,0.2551076510443865,certificate
+r4_gpt_mean6,maxmin,0.5,guard,0.322811346992237,certificate

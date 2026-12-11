@@ -1,0 +1,64 @@
+# Few-shot personas (revision 2026-12, TODO.md 9.4 (a)).
+#
+# In every stakeholder group, the organisation that addressed the most decision questions becomes an
+# exemplar: its answers (stance and extracted reasons, name removed) are shown in the prompt of every other
+# organisation, and it is removed from the evaluation population (100 -> 96 organisations). The simulator
+# then does not depend on the pilot, so Theorem 1 and the unbiasedness of the rectified estimate still hold.
+# Every experiment is rerun on the reduced population, zero-shot personas included, so that rows compare.
+#
+#   python -m sim simulate -c configs/fewshot.yaml -m r4_gpt --dry-run     # prompts and call count only
+#   python -m sim simulate -c configs/fewshot.yaml -m r4_gpt --limit 20    # check parsing on 20 cells
+#   python -m sim simulate -c configs/fewshot.yaml -m r4_gpt -m r4_llama
+#   python -m sim all -c configs/fewshot.yaml --steps describe rq1 rq2 rq3 report
+
+paths:
+  results_dir: results/fewshot      # simulated_dir stays data/simulated: zero-shot outputs are reused
+
+testbed:
+  aasb:
+    exemplars_per_group: 1
+
+# TODO.md 9.4 (b), decided 2026-12-04: the same few-shot persona with reasoning switched on (effort "low"),
+# so that r5_gpt differs from r4_gpt in reasoning only. Its own model id gives it its own cache file
+# (data/cache/aasb/gpt6_luna_low.jsonl); r4_gpt's cache is untouched. Reasoning tokens are billed as output
+# and count against max_tokens, hence the larger limit. If the API refuses `temperature` with reasoning on,
+# the backend drops it with a warning, and the five sampled calls become draws at the default temperature.
+llm:
+  models:
+    gpt6_luna_low:
+      backend: openai_compat
+      model: gpt-6-luna
+      base_url: https://api.openai.com/v1
+      api_key_env: OPENAI_API_KEY
+      send_temperature: true
+      send_seed: true
+      max_tokens_field: max_completion_tokens
+      extra_body: {reasoning_effort: "low"}
+      cutoff: "2026-05"
+      max_workers: 8
+      max_tokens: 3000
+
+simulators:
+  r5_gpt: {kind: persona, variant: fewshot, identity: named, model: gpt6_luna_low, cutoff_group: late}
+  # Controls for 9.4 (b), added 2026-12-06 (TODO.md 9.23). With reasoning on, the API refused `temperature`,
+  # so r5_gpt's p-hat is the mean of its 6 replies at the default temperature, while r4_gpt's is its one
+  # temperature-0 reply: r5_gpt - r4_gpt mixes reasoning with averaging. Both controls are re-aggregations
+  # of replies already stored (kind `replies`): no model call, no new cache entry.
+  r4_gpt_mean6: {kind: replies, source: r4_gpt, p_hat: mean}    # mean of r4_gpt's 6 replies (1 at T=0, 5 at T=0.7)
+  r5_gpt_first: {kind: replies, source: r5_gpt, p_hat: first}   # r5_gpt's first reply alone (default temperature)
+
+rq1:
+  simulators: [r1a_llama, r1a_gpt, r4_llama, r4_gpt, r4_gpt_mean6, r5_gpt, r5_gpt_first, r0_prior, uniform]
+  contrasts:
+    - [r4_gpt, r1a_gpt, "few-shot vs zero-shot (gpt-6-luna)"]
+    - [r4_llama, r1a_llama, "few-shot vs zero-shot (Llama)"]
+    - [r5_gpt, r4_gpt, "reasoning low vs none (few-shot gpt-6-luna)"]
+    - [r5_gpt, r4_gpt_mean6, "reasoning low vs none, p-hat = mean of 6 replies in both"]
+    - [r5_gpt_first, r4_gpt, "reasoning low vs none, p-hat = one reply in both"]
+    - [r4_gpt_mean6, r4_gpt, "mean of 6 replies vs one reply (no reasoning)"]
+
+rq2:
+  simulators: [r1a_llama, r1a_gpt, r4_llama, r4_gpt, r4_gpt_mean6, r5_gpt, r5_gpt_first]
+
+rq3:
+  simulators: [r1a_llama, r1a_gpt, r4_llama, r4_gpt, r4_gpt_mean6, r5_gpt, r5_gpt_first, r0_prior]
