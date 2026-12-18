@@ -214,3 +214,10 @@ python -m sim all -c configs/smoke.yaml
   time and what the tests check.
 - The AASB stance dataset is public on the Hugging Face hub; see [Data availability](#data-availability)
   for how to download it and what this repository contains.
+
+## Licence
+
+The code, tests, configuration files and documentation are released under the MIT License; see
+[LICENSE](LICENSE). The licence does not cover the files under `data/` and `results/` that are
+derived from the AASB stance dataset or the CES 2024 survey; they remain subject to the terms of
+those datasets (see [Data availability](#data-availability)).
